@@ -116,8 +116,8 @@ export function KeyValueTable<T extends KeyValue>({
     <div className="overflow-hidden rounded-md border" data-testid={rest['data-testid']}>
       <table className="w-full table-fixed border-collapse">
         <tbody>
-          {rows.map((r) => renderRow(r))}
-          {!readOnly && renderRow(null)}
+          {/* One array: React only keeps the blank row's <input> when its key moves within it. */}
+          {[...rows, ...(readOnly ? [] : [null])].map((r) => renderRow(r))}
         </tbody>
       </table>
     </div>
