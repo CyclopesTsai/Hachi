@@ -10,6 +10,7 @@ import { AuthEditor } from '@renderer/features/http/AuthEditor'
 import { HeadersEditor } from '@renderer/features/http/HeadersEditor'
 import { TlsCheckButton } from '@renderer/features/http/TlsCheckDialog'
 import { tlsCheckInput } from '@renderer/features/http/tls-check-input'
+import { subTabProps, WS_SUB_TABS } from '@renderer/features/tabs/sub-tabs'
 import {
   collectionIdOf,
   contextParentId,
@@ -209,7 +210,10 @@ export function WebSocketEditor({ tab, title }: { tab: WsTab; title: string }) {
 
         <Group orientation="vertical" className="min-h-0 flex-1">
           <Panel defaultSize="38%" minSize={110}>
-            <Tabs defaultValue="params" className="flex h-full min-h-0 flex-col">
+            <Tabs
+              {...subTabProps(tab, 'editor', WS_SUB_TABS)}
+              className="flex h-full min-h-0 flex-col"
+            >
               <TabsList>
                 <TabsTrigger value="params">
                   Params <Count n={active(draft.params)} />

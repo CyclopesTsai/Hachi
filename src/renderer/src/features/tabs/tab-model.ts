@@ -22,6 +22,9 @@ import { msg } from '@shared/i18n'
 export type TabKey = string
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
+/** Parts of an editor with their own sub-tabs. */
+export type SubTabArea = 'editor' | 'response' | 'responseError' | 'scriptPhase'
+
 interface TabBase {
   key: TabKey
   /** Never changes, even when an unsaved request is saved (its key changes then). */
@@ -36,6 +39,11 @@ interface TabBase {
   version: number
   /** History entry an unsaved request was opened from (clicking it again reuses the tab). */
   historyId?: string
+  /**
+   * Selected sub-tabs (decision 148), so they survive switching tabs and re-reading files.
+   * Only in memory: never makes the tab dirty or pins a preview, not in the session.
+   */
+  subTabs: Partial<Record<SubTabArea, string>>
 }
 
 export interface RequestTab extends TabBase {
@@ -187,7 +195,8 @@ const tabBase = (key: TabKey, preview: boolean): TabBase => ({
   loadError: null,
   saving: false,
   saveError: null,
-  version: 0
+  version: 0,
+  subTabs: {}
 })
 
 /** A tab for a tree item, not loaded yet. */
@@ -314,6 +323,20 @@ export function isTabDirty(tab: Tab): boolean {
   if (isRequestLike(tab) && tab.saved === null) return true
   if (tab.draft === null) return false
   return JSON.stringify(tab.draft) !== JSON.stringify(tab.saved)
+}
+
+/** The sub-tab to show: the remembered one, else (none, or not shown now) the first. */
+export function resolveSubTab(
+  stored: string | undefined,
+  available: readonly [string, ...string[]]
+): string {
+  return stored !== undefined && available.includes(stored) ? stored : available[0]
+}
+
+/** Remembers a sub-tab; the same object when nothing changes. */
+export function withSubTab<T extends Tab>(tab: T, area: SubTabArea, value: string): T {
+  if (tab.subTabs[area] === value) return tab
+  return { ...tab, subTabs: { ...tab.subTabs, [area]: value } }
 }
 
 /** An unsaved request (not a type guard: saved request tabs are RequestTabs too). */

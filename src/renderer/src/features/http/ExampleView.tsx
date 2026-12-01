@@ -7,6 +7,7 @@ import { findExample } from '@shared/tree'
 import { CodeEditor } from '@renderer/components/code-editor'
 import { Button } from '@renderer/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
+import { EXAMPLE_SUB_TABS, subTabProps } from '@renderer/features/tabs/sub-tabs'
 import type { ExampleTab } from '@renderer/features/tabs/tab-model'
 import { statusColor } from '@renderer/lib/status-color'
 import { cn } from '@renderer/lib/utils'
@@ -123,13 +124,13 @@ function WrittenRequest({ request }: { request: HttpRequest }) {
   )
 }
 
-function ResponseSide({ example }: { example: ExampleFile }) {
+function ResponseSide({ tab, example }: { tab: ExampleTab; example: ExampleFile }) {
   const { response } = example
   const body = response.body
   const image = body.encoding === 'base64' && /^image\//i.test(response.contentType)
   return (
     <Tabs
-      defaultValue="body"
+      {...subTabProps(tab, 'response', ['body', 'headers'])}
       className="flex h-full min-h-0 flex-col"
       data-testid="example-response"
     >
@@ -238,7 +239,10 @@ export function ExampleView({ tab, title }: { tab: ExampleTab; title: string }) 
       </div>
       <Group orientation="vertical" className="min-h-0 flex-1">
         <Panel defaultSize="40%" minSize={100}>
-          <Tabs defaultValue="headers" className="flex h-full min-h-0 flex-col">
+          <Tabs
+            {...subTabProps(tab, 'editor', EXAMPLE_SUB_TABS)}
+            className="flex h-full min-h-0 flex-col"
+          >
             <TabsList>
               <TabsTrigger value="headers">Headers ({headers.length})</TabsTrigger>
               <TabsTrigger value="body">Body</TabsTrigger>
@@ -253,7 +257,7 @@ export function ExampleView({ tab, title }: { tab: ExampleTab; title: string }) 
         </Panel>
         <Separator className="h-1 shrink-0 bg-border transition-colors hover:bg-primary/50 data-[separator=active]:bg-primary" />
         <Panel defaultSize="60%" minSize={120}>
-          <ResponseSide example={example} />
+          <ResponseSide tab={tab} example={example} />
         </Panel>
       </Group>
     </div>

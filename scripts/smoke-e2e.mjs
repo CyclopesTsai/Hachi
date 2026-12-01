@@ -1141,6 +1141,24 @@ try {
   assert.deepEqual([heldLeft, heldWidth], [endLeft, endWidth], 'tab strip does not grow or scroll')
   assert.deepEqual(await stripTitles(), orderAtEnd, 'dropped at the end: order unchanged')
   step('tabs: drag to reorder (others make room); the dragged tab is activated and pinned')
+  // ---- Decision 148 (issue #11): every tab remembers its sub-tabs ----
+  const subTab = (name) => page.getByTestId('request-editor').getByRole('tab', { name }).first()
+  const isSelected = async (locator) => (await locator.getAttribute('aria-selected')) === 'true'
+  await tabByTitle('Cookies').click()
+  await subTab(/^Headers/).click()
+  await tabByTitle(draggedPreview).click()
+  await subTab(/^Body/).click()
+  await tabByTitle('Cookies').click()
+  await waitUntil(() => isSelected(subTab(/^Headers/)), 'first tab stays on Headers')
+  await tabByTitle(draggedPreview).click()
+  await waitUntil(() => isSelected(subTab(/^Body/)), 'second tab stays on Body')
+  // Only the Cookies tab has unsaved edits (its URL, above).
+  assert.equal(await tabByTitle(draggedPreview).getAttribute('data-dirty'), null, 'not an edit')
+  await subTab(/^Params/).click()
+  await tabByTitle('Cookies').click()
+  await waitUntil(() => isSelected(subTab(/^Headers/)), 'back on Headers')
+  await subTab(/^Params/).click()
+  step('each tab keeps its selected sub-tab (issue #11)')
   await tabByTitle('Cookies').click() // back to the request the next checks use
   await urlInput.waitFor()
 
@@ -1963,7 +1981,8 @@ try {
   )
   await page.screenshot({ path: path.join(shots, '20-oauth2.png') })
   await pingEditor2.getByRole('button', { name: '發送' }).click()
-  await page.getByRole('tab', { name: /^Body/ }).last().click()
+  // The response stays on Console (decision 148): wait for it, then open its Body.
+  await page.getByTestId('response-viewer').getByRole('tab', { name: /^Body/ }).click()
   await waitUntil(
     async () =>
       (await page.getByTestId('response-viewer').innerText()).includes('Bearer e2e-token'),

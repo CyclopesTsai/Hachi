@@ -20,7 +20,9 @@ import { KV_CELL_CLASS } from '@renderer/components/key-value-table'
 import { Button } from '@renderer/components/ui/button'
 import { NativeSelect } from '@renderer/components/ui/native-select'
 import { VariableInput } from '@renderer/components/variable-input'
+import type { Tab } from '@renderer/features/tabs/tab-model'
 import { cn } from '@renderer/lib/utils'
+import { useTabsStore } from '@renderer/stores/tabs-store'
 import { ScriptDocsDialog } from './ScriptDocsDialog'
 import { msg } from '@shared/i18n'
 
@@ -32,12 +34,14 @@ const PHASES: { id: Phase; label: string }[] = [
 ]
 
 export function ScriptsTab({
+  tab,
   scripts,
   onChange,
   container = false,
   inheritedFrom = [],
   children
 }: {
+  tab: Tab
   scripts: RequestScripts
   onChange: (scripts: RequestScripts) => void
   /** Scripts of a collection / folder: they run for every request inside (decision 126). */
@@ -48,11 +52,15 @@ export function ScriptsTab({
   children?: ReactNode
 }) {
   const [docsOpen, setDocsOpen] = useState(false)
-  const [phase, setPhase] = useState<Phase>(
+  // Which script to open with: not derived again later, so that clearing the post-response
+  // script doesn't jump to the other one.
+  const [initial] = useState<Phase>(
     scripts.preRequest.trim() === '' && scripts.postResponse.trim() !== ''
       ? 'postResponse'
       : 'preRequest'
   )
+  const phase = PHASES.find((p) => p.id === tab.subTabs.scriptPhase)?.id ?? initial
+  const setPhase = (next: Phase) => useTabsStore.getState().setSubTab(tab.key, 'scriptPhase', next)
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3" data-testid="scripts-tab">
       <div className="flex items-center gap-3">

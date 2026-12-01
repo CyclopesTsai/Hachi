@@ -32,6 +32,7 @@ import {
   runnerTabKey,
   syncTabsWithTree,
   tabItemId,
+  withSubTab,
   type ContainerContent,
   type ContainerTab,
   type EnvironmentsTab,
@@ -39,6 +40,7 @@ import {
   type MockTab,
   type RequestLikeTab,
   type RequestTab,
+  type SubTabArea,
   type Tab,
   type TabKey,
   type WsComposer,
@@ -118,6 +120,8 @@ interface TabsState {
    */
   openHistoryEntry(entry: HistoryEntry, options?: { preview?: boolean }): Promise<void>
   pin(key: TabKey): void
+  /** Remembers the selected sub-tab of a tab (decision 148). */
+  setSubTab(key: TabKey, area: SubTabArea, value: string): void
   /** Moves a tab within the strip (dragged, issue #8). */
   move(key: TabKey, toIndex: number): void
   /** Closes a tab, asking first if it has unsaved changes. Resolves false if cancelled. */
@@ -485,6 +489,13 @@ export const useTabsStore = create<TabsState>()((set, get) => {
 
     pin(key) {
       if (find(key)?.preview) patch(key, (t) => ({ ...t, preview: false }))
+    },
+
+    setSubTab(key, area, value) {
+      const tab = find(key)
+      if (tab && withSubTab(tab, area, value) !== tab) {
+        patch(key, (t) => withSubTab(t, area, value))
+      }
     },
 
     move(key, toIndex) {

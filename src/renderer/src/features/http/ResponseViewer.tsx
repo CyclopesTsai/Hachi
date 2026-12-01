@@ -11,6 +11,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { cn } from '@renderer/lib/utils'
 import { statusColor } from '@renderer/lib/status-color'
+import { subTabProps } from '@renderer/features/tabs/sub-tabs'
 import type { RequestTab } from '@renderer/features/tabs/tab-model'
 import { useAppStore } from '@renderer/stores/app-store'
 import { useTabsStore } from '@renderer/stores/tabs-store'
@@ -215,7 +216,10 @@ export function ResponseViewer({ tab }: { tab: RequestTab }) {
           )}
         </div>
         {result.scriptReport && (
-          <Tabs defaultValue="console" className="flex min-h-0 flex-1 flex-col border-t">
+          <Tabs
+            {...subTabProps(tab, 'responseError', ['console', 'tests'])}
+            className="flex min-h-0 flex-1 flex-col border-t"
+          >
             <TabsList>
               <TabsTrigger value="console">Console</TabsTrigger>
               <TabsTrigger value="tests">Tests</TabsTrigger>
@@ -238,7 +242,11 @@ export function ResponseViewer({ tab }: { tab: RequestTab }) {
 
   return (
     <Tabs
-      defaultValue="body"
+      {...subTabProps(
+        tab,
+        'response',
+        report ? ['body', 'headers', 'cookies', 'tests', 'console'] : ['body', 'headers', 'cookies']
+      )}
       className="flex h-full min-h-0 flex-col"
       data-testid="response-viewer"
     >

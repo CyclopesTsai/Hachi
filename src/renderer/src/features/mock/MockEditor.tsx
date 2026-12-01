@@ -25,6 +25,7 @@ import { Input } from '@renderer/components/ui/input'
 import { Label } from '@renderer/components/ui/label'
 import { CheckboxLabel, NativeSelect } from '@renderer/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
+import { MOCK_SUB_TABS, subTabProps } from '@renderer/features/tabs/sub-tabs'
 import { isTabDirty, type MockTab } from '@renderer/features/tabs/tab-model'
 import { errorMessage } from '@renderer/lib/ipc'
 import { cn } from '@renderer/lib/utils'
@@ -780,7 +781,7 @@ export function MockEditor({ tab, title }: { tab: MockTab; title: string }) {
           <span className="text-muted-foreground">{msg().mock.restartNeeded}</span>
         )}
       </div>
-      <Tabs defaultValue="routes" className="flex min-h-0 flex-1 flex-col">
+      <Tabs {...subTabProps(tab, 'editor', MOCK_SUB_TABS)} className="flex min-h-0 flex-1 flex-col">
         <TabsList>
           <TabsTrigger value="routes">{msg().mock.routesTab(draft.routes.length)}</TabsTrigger>
           <TabsTrigger value="ws">{msg().mock.wsTab(draft.websockets.length)}</TabsTrigger>

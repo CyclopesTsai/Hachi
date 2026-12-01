@@ -15,9 +15,11 @@ import {
   isTabDirty,
   moveTab,
   nextActiveKey,
+  resolveSubTab,
   syncTabsWithTree,
   tabTitle,
   toSession,
+  withSubTab,
   type RequestTab,
   type Tab
 } from './tab-model'
@@ -291,5 +293,41 @@ describe('moveTab (issue #8)', () => {
     expect(keys(moveTab(tabs, 'item:r1', 99))).toEqual(['r2', 'r3', 'ws', 'r1'])
     expect(keys(moveTab(tabs, 'item:r3', -3))).toEqual(['r3', 'r1', 'r2', 'ws'])
     expect(keys(moveTab(tabs, 'item:nope', 0))).toEqual(keys(tabs))
+  })
+})
+
+describe('sub-tabs (decision 148)', () => {
+  it('shows the remembered sub-tab, or the first one when it is not there', () => {
+    expect(resolveSubTab(undefined, ['params', 'body'])).toBe('params')
+    expect(resolveSubTab('body', ['params', 'body'])).toBe('body')
+    expect(resolveSubTab('tests', ['body', 'headers'])).toBe('body')
+  })
+
+  it('changes only that area: not the draft, the dirty state or a preview', () => {
+    const tab = loaded('r1', true)
+    expect(tab.subTabs).toEqual({})
+    const body = withSubTab(withSubTab(tab, 'response', 'headers'), 'editor', 'body')
+    expect(body.subTabs).toEqual({ response: 'headers', editor: 'body' })
+    expect(body).toMatchObject({ preview: true, draft: tab.draft, saved: tab.saved })
+    expect(isTabDirty(body)).toBe(false)
+    expect(withSubTab(body, 'editor', 'body')).toBe(body)
+  })
+
+  it('stays with the tab, not with the item', () => {
+    const tab = withSubTab(loaded('r1'), 'editor', 'body')
+    const renamed: WorkspaceTree = {
+      ...tree,
+      collections: [collection('C1', [folder('F1', [req('r1', { name: 'Renamed' })])])]
+    }
+    expect(syncTabsWithTree([tab], renamed)[0]?.subTabs).toEqual({ editor: 'body' })
+    const broken: WorkspaceTree = {
+      ...tree,
+      collections: [collection('C1', [folder('F1', [req('r1', { error: 'bad json' })])])]
+    }
+    expect(syncTabsWithTree([tab], broken)[0]?.subTabs).toEqual({})
+    const preview = withSubTab(loaded('r1', true), 'editor', 'body')
+    const replaced = insertTab([preview], loaded('r2', true), preview.key)
+    expect(replaced.map((t) => t.subTabs)).toEqual([{}])
+    expect(toSession([tab], tab.key, null)).toEqual(toSession([loaded('r1')], tab.key, null))
   })
 })

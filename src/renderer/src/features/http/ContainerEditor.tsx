@@ -2,6 +2,7 @@ import { Layers, Save } from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { VariablesTable } from '@renderer/components/variables-table'
+import { COLLECTION_SUB_TABS, FOLDER_SUB_TABS, subTabProps } from '@renderer/features/tabs/sub-tabs'
 import { collectionIdOf, isTabDirty, type ContainerTab } from '@renderer/features/tabs/tab-model'
 import { VariablesContext, useVariableMap } from '@renderer/lib/variables'
 import { useTabsStore } from '@renderer/stores/tabs-store'
@@ -55,7 +56,7 @@ export function ContainerEditor({ tab, title }: { tab: ContainerTab; title: stri
           {isCollection ? msg().http.container.collectionHint : msg().http.container.folderHint}
         </p>
         <Tabs
-          defaultValue={isCollection ? 'variables' : 'headers'}
+          {...subTabProps(tab, 'editor', isCollection ? COLLECTION_SUB_TABS : FOLDER_SUB_TABS)}
           className="flex min-h-0 flex-1 flex-col"
         >
           <TabsList>
@@ -98,6 +99,7 @@ export function ContainerEditor({ tab, title }: { tab: ContainerTab; title: stri
           </TabsContent>
           <TabsContent value="scripts" className="min-h-0 flex-1">
             <ScriptsTab
+              tab={tab}
               container
               scripts={draft.scripts}
               onChange={(scripts) => update({ scripts })}

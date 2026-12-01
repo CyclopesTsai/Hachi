@@ -8,6 +8,7 @@ import { Button } from '@renderer/components/ui/button'
 import { NativeSelect } from '@renderer/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { VariableInput } from '@renderer/components/variable-input'
+import { REQUEST_SUB_TABS, subTabProps } from '@renderer/features/tabs/sub-tabs'
 import {
   collectionIdOf,
   contextParentId,
@@ -136,7 +137,10 @@ export function RequestEditor({ tab, title }: { tab: RequestTab; title: string }
 
         <Group orientation="vertical" className="min-h-0 flex-1">
           <Panel defaultSize="50%" minSize={120}>
-            <Tabs defaultValue="params" className="flex h-full min-h-0 flex-col">
+            <Tabs
+              {...subTabProps(tab, 'editor', REQUEST_SUB_TABS)}
+              className="flex h-full min-h-0 flex-col"
+            >
               <TabsList>
                 <TabsTrigger value="params">
                   Params <Count n={active(draft.params)} />
@@ -193,6 +197,7 @@ export function RequestEditor({ tab, title }: { tab: RequestTab; title: string }
               </TabsContent>
               <TabsContent value="scripts" className="flex min-h-0 flex-col">
                 <ScriptsTab
+                  tab={tab}
                   scripts={draft.scripts}
                   onChange={(scripts) => set({ scripts })}
                   inheritedFrom={tab.inherited.scripts}
