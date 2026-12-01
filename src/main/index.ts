@@ -439,6 +439,8 @@ async function bootstrap(): Promise<void> {
     switchWorkspace: () => sendMenuCommand('workspace.switch'),
     save: () => sendMenuCommand('request.save'),
     closeTab: () => sendMenuCommand('tab.close'),
+    undo: () => sendMenuCommand('edit.undo'),
+    redo: () => sendMenuCommand('edit.redo'),
     openSettings: () => sendMenuCommand('app.settings'),
     importFile: () => sendMenuCommand('import.file'),
     importCurl: () => sendMenuCommand('import.curl'),

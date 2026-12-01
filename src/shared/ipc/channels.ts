@@ -156,6 +156,8 @@ export const MENU_COMMANDS = [
   'workspace.openRecent',
   'request.save',
   'tab.close',
+  'edit.undo',
+  'edit.redo',
   'app.settings',
   'import.file',
   'import.curl',

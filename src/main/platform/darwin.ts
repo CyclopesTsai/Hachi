@@ -75,6 +75,35 @@ export const darwinAdapter: PlatformAdapter = {
     return [{ label: 'Close Window', click: () => BrowserWindow.getFocusedWindow()?.close() }]
   },
 
+  redoAccelerator: 'Shift+CmdOrCtrl+Z',
+
+  editMenuItems(): MenuItemConstructorOptions[] {
+    return [
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      { role: 'pasteAndMatchStyle' },
+      { role: 'delete' },
+      { role: 'selectAll' },
+      { type: 'separator' },
+      {
+        label: 'Substitutions',
+        submenu: [
+          { role: 'showSubstitutions' },
+          { type: 'separator' },
+          { role: 'toggleSmartQuotes' },
+          { role: 'toggleSmartDashes' },
+          { role: 'toggleTextReplacement' }
+        ]
+      },
+      { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] }
+    ]
+  },
+
+  undoOutsideWindow(direction) {
+    Menu.sendActionToFirstResponder(`${direction}:`)
+  },
+
   windowMenu(minimize): MenuItemConstructorOptions {
     // role "window" makes macOS list the open windows here; Zoom / Bring All to Front
     // have no shortcuts.

@@ -519,18 +519,9 @@ try {
     walk(Menu.getApplicationMenu().items, [])
     return out
   })
-  // Edit (undo / copy / paste…) and Quit keep their standard shortcuts.
-  const keptRoles = [
-    'undo',
-    'redo',
-    'cut',
-    'copy',
-    'paste',
-    'pasteandmatchstyle',
-    'delete',
-    'selectall',
-    'quit'
-  ]
+  // Edit (copy / paste…) and Quit keep their standard shortcuts. Undo / Redo have their
+  // usual keys too, as items of Hachi's own (decision 149).
+  const keptRoles = ['cut', 'copy', 'paste', 'pasteandmatchstyle', 'delete', 'selectall', 'quit']
   assert.deepEqual(
     menuItems
       .filter((i) => i.accelerator && !keptRoles.includes(i.role))
@@ -539,7 +530,9 @@ try {
       'File › New Workspace…=CmdOrCtrl+Shift+N',
       'File › Open Workspace…=CmdOrCtrl+O',
       'File › Save=CmdOrCtrl+S',
-      'File › Close Tab=CmdOrCtrl+W'
+      'File › Close Tab=CmdOrCtrl+W',
+      'Edit › Undo=CmdOrCtrl+Z',
+      `Edit › Redo=${process.platform === 'win32' ? 'Ctrl+Y' : 'Shift+CmdOrCtrl+Z'}`
     ]
   )
   const shortcutRoles = [
@@ -1159,6 +1152,133 @@ try {
   await waitUntil(() => isSelected(subTab(/^Headers/)), 'back on Headers')
   await subTab(/^Params/).click()
   step('each tab keeps its selected sub-tab (issue #11)')
+
+  // ---- Decision 149 (issue #10): undo / redo of a tab's edits, not only text ----
+  const undo = () => page.keyboard.press('ControlOrMeta+z')
+  const redo = () => page.keyboard.press('ControlOrMeta+Shift+z')
+  const pause = () => new Promise((r) => setTimeout(r, 600)) // ends a typing step
+  await page.getByTestId('new-tab').click()
+  await page.getByRole('menuitem', { name: 'HTTP 請求' }).click()
+  const undoEditor = page.getByTestId('request-editor')
+  const undoParams = undoEditor.getByTestId('params-table')
+  const paramKeys = () =>
+    undoParams.getByLabel('Key').evaluateAll((inputs) => inputs.map((i) => i.value).join('|'))
+  const expectKeys = (wanted, what) =>
+    waitUntil(async () => (await paramKeys()) === wanted, `${what}: ${wanted}`)
+  // Typing into the blank row keeps the focus when it becomes a real row.
+  await undoParams.getByLabel('Key').last().click()
+  await page.keyboard.type('ab', { delay: 30 })
+  await expectKeys('ab|', 'typed into the blank row')
+  await pause()
+  const rowChecked = () => undoParams.getByRole('checkbox').first().isChecked()
+  await undoParams.getByRole('checkbox').first().uncheck()
+  await undo()
+  await waitUntil(rowChecked, 'checkbox undone')
+  await redo()
+  await waitUntil(async () => !(await rowChecked()), 'checkbox redone')
+  await undo()
+  await undoParams.getByTestId('kv-row').first().hover()
+  await undoParams.getByRole('button', { name: '刪除此列' }).click()
+  await expectKeys('', 'row deleted')
+  await undo()
+  await expectKeys('ab|', 'deleted row is back')
+  await undo()
+  await expectKeys('', 'typing undone in one step')
+  await redo()
+  await expectKeys('ab|', 'typing redone')
+  // Changing the auth type loses what was filled in: undo brings it back.
+  await subTab('Auth').click()
+  await page.getByLabel('驗證類型').selectOption('bearer')
+  await page.getByLabel('Token').fill('keep-me')
+  await page.getByLabel('驗證類型').selectOption('basic')
+  await undo()
+  await waitUntil(
+    async () => (await page.getByLabel('驗證類型').inputValue()) === 'bearer',
+    'auth type undone'
+  )
+  assert.equal(await page.getByLabel('Token').inputValue(), 'keep-me')
+  // The body (CodeMirror) shares the tab's history; undo shows the sub-tab it changes.
+  await subTab(/^Body/).click()
+  await page.getByLabel('JSON', { exact: true }).check()
+  const undoBody = page.getByTestId('body-json').locator('.cm-content')
+  await undoBody.click()
+  await page.keyboard.insertText('{"a":1}')
+  await undoEditor.getByRole('button', { name: '格式化' }).click()
+  await waitUntil(async () => (await undoBody.innerText()).includes('"a": 1'), 'formatted')
+  await undo()
+  await waitUntil(async () => (await undoBody.innerText()) === '{"a":1}', 'Format undone')
+  await subTab(/^Headers/).click()
+  await undo()
+  await waitUntil(() => isSelected(subTab(/^Body/)), 'undo shows the Body')
+  await waitUntil(async () => (await undoBody.innerText()).trim() === '', 'body text undone')
+  await undoBody.click()
+  await redo()
+  await waitUntil(async () => (await undoBody.innerText()) === '{"a":1}', 'body text redone')
+  await page.screenshot({ path: path.join(shots, '34-undo.png') })
+  // Another tab has a history of its own; a field outside the editor does not reach it.
+  await tabByTitle(draggedPreview).click()
+  await undo()
+  assert.equal(await tabByTitle(draggedPreview).getAttribute('data-dirty'), null, 'other tab')
+  await tabByTitle('New Request').click()
+  await page.getByTestId('global-search').click()
+  await page.keyboard.type('zz')
+  await undo()
+  // Edit → Undo in a field outside the editor is the field's own undo. (Keys of native
+  // fields go through the menu on macOS, which Playwright's key presses don't reach.)
+  await page.getByTestId('global-search').fill('')
+  await page.keyboard.type('yy')
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].webContents.send('menu:command', { command: 'edit.undo' })
+  )
+  await waitUntil(
+    async () => (await page.getByTestId('global-search').inputValue()) !== 'yy',
+    'text field undone from the menu'
+  )
+  await page.getByTestId('global-search').fill('')
+  assert.equal(await undoBody.innerText(), '{"a":1}', 'sidebar search keeps the tab as it is')
+  // Edit → Undo follows the focus too. Clicking it needs the focused window, which a test
+  // run in the background may not get: the command it sends is checked then.
+  await undoBody.click()
+  const undoFromMenu = () =>
+    app.evaluate(async ({ BrowserWindow, Menu }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      win.focus()
+      for (let i = 0; i < 20 && !win.isFocused(); i++) await new Promise((r) => setTimeout(r, 100))
+      const edit = Menu.getApplicationMenu().items.find((i) => i.label === 'Edit')
+      if (win.isFocused()) edit.submenu.items.find((i) => i.label === 'Undo').click()
+      else win.webContents.send('menu:command', { command: 'edit.undo' })
+      return win.isFocused()
+    })
+  const menuFocused = await undoFromMenu()
+  await waitUntil(async () => (await undoBody.innerText()).trim() === '', 'undo from the menu')
+  await tabByTitle('New Request').getByTestId('tab-close').click()
+  await page.getByTestId('unsaved-dialog').getByRole('button', { name: '不儲存' }).click()
+  await page.getByTestId('unsaved-dialog').waitFor({ state: 'detached' })
+  // Saving keeps the history; the unsaved mark follows the content.
+  const dirtyMark = () => tabByTitle(draggedPreview).getAttribute('data-dirty')
+  await tabByTitle(draggedPreview).click()
+  const keysBefore = await paramKeys()
+  await undoParams.getByLabel('Key').last().click()
+  await page.keyboard.type('q')
+  await undoEditor.getByRole('button', { name: '儲存', exact: true }).click()
+  await waitUntil(async () => (await dirtyMark()) === null, 'saved')
+  await undo()
+  await waitUntil(async () => (await dirtyMark()) === 'true', 'undone past the save')
+  await redo()
+  await waitUntil(async () => (await dirtyMark()) === null, 'redone: same as the file')
+  await undo()
+  await expectKeys(keysBefore, 'as before')
+  await undoEditor.getByRole('button', { name: '儲存', exact: true }).click()
+  await waitUntil(async () => (await dirtyMark()) === null, 'original saved')
+  // Re-reading the file starts over.
+  await t.contextAction(draggedPreview, '重新讀取')
+  await page.getByTestId('request-editor').waitFor()
+  await undo()
+  await redo()
+  assert.equal(await dirtyMark(), null, 'nothing to undo after re-reading')
+  step(
+    `undo / redo: rows, checkboxes, auth, body, per tab, after saving (Edit menu ${menuFocused ? 'clicked' : 'command only'})`
+  )
   await tabByTitle('Cookies').click() // back to the request the next checks use
   await urlInput.waitFor()
 

@@ -13,6 +13,9 @@ export interface MenuActions {
   save(): void
   /** Closes the active tab (CmdOrCtrl+W); the window when no tab is open. */
   closeTab(): void
+  /** Edit → Undo / Redo: the active tab's edits or the focused field (decision 149). */
+  undo(): void
+  redo(): void
   openSettings(): void
   /** Import a Postman Collection / Environment or Bruno JSON file (no shortcut). */
   importFile(): void
@@ -40,7 +43,7 @@ function zoom(delta: number | 'reset'): void {
  * Builds the native menu bar: Hachi (macOS only) / File / Edit / View / Window.
  *
  * Keyboard shortcuts are deliberately few (decisions 21, 43, 49): only the items
- * below with an `accelerator`, plus Edit and Quit. View / Window items use plain
+ * below with an `accelerator`, plus Quit and the standard keys of Edit. View / Window items use plain
  * click handlers instead of Electron roles, because roles bring their own shortcuts.
  */
 export function buildMenuTemplate(
@@ -106,7 +109,24 @@ export function buildMenuTemplate(
         ...platform.fileMenuTail()
       ]
     },
-    { role: 'editMenu' },
+    {
+      // Electron's Edit menu, except Undo / Redo: those also cover edits that are not text.
+      label: 'Edit',
+      submenu: [
+        {
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          click: () => (focusedWindow() ? actions.undo() : platform.undoOutsideWindow('undo'))
+        },
+        {
+          label: 'Redo',
+          accelerator: platform.redoAccelerator,
+          click: () => (focusedWindow() ? actions.redo() : platform.undoOutsideWindow('redo'))
+        },
+        { type: 'separator' },
+        ...platform.editMenuItems()
+      ]
+    },
     {
       label: 'View',
       submenu: [

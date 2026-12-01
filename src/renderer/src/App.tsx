@@ -27,6 +27,7 @@ import {
 } from '@renderer/features/transfer/TransferDialogs'
 import { isTabDirty, toSession } from '@renderer/features/tabs/tab-model'
 import { WorkspaceShell } from '@renderer/features/workspace/WorkspaceShell'
+import { runUndo, useEditUndo } from '@renderer/hooks/use-edit-undo'
 import { useSystemTheme } from '@renderer/hooks/use-system-theme'
 import { errorMessage, unwrap } from '@renderer/lib/ipc'
 import { useAppStore } from '@renderer/stores/app-store'
@@ -85,6 +86,12 @@ function useMainProcessEvents(): void {
             break
           case 'request.save':
             void useTabsStore.getState().save()
+            break
+          case 'edit.undo':
+            runUndo('undo')
+            break
+          case 'edit.redo':
+            runUndo('redo')
             break
           case 'tab.close':
             void useTabsStore.getState().closeActive()
@@ -231,6 +238,7 @@ export function App() {
   }, [bootstrap])
 
   useWorkspaceData(currentWorkspace?.id ?? null)
+  useEditUndo()
 
   // WebSocket log size (App setting).
   const messageLimit = useAppStore((s) => s.config?.websocket.messageLimit)

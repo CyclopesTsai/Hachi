@@ -121,6 +121,7 @@ export function ScriptsTab({
           }
           className="h-full"
           language="javascript"
+          tabHistory
           value={scripts[phase]}
           onChange={(value) => onChange({ ...scripts, [phase]: value })}
         />

@@ -168,7 +168,11 @@ export function MessageLog({ uid, title }: { uid: string; title: string }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="ws-message-log">
+    <div
+      className="flex h-full min-h-0 flex-col"
+      data-testid="ws-message-log"
+      data-undo-scope="native"
+    >
       <div className="flex flex-wrap items-center gap-2 border-b px-2 py-1.5">
         <Input
           aria-label={msg().ws.log.search}

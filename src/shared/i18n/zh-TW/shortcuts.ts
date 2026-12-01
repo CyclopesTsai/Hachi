@@ -11,7 +11,7 @@ export const shortcuts = {
   quit: '結束 Hachi',
   reload: '重新載入畫面（只在開發模式）',
   edit: '編輯',
-  undoRedo: '復原 / 重做',
+  undoRedo: '復原 / 重做目前分頁的修改（或欄位的文字）',
   cutCopyPaste: '剪下 / 複製 / 貼上',
   selectAll: '全選',
   tree: '左側樹狀清單',

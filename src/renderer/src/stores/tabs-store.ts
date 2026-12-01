@@ -46,6 +46,14 @@ import {
   type WsComposer,
   type WsTab
 } from '@renderer/features/tabs/tab-model'
+import {
+  changedSubTabs,
+  EditHistory,
+  isEditable,
+  restoredDraft,
+  type EditableTab,
+  type EditDirection
+} from '@renderer/features/tabs/edit-history'
 import { errorMessage, unwrap } from '@renderer/lib/ipc'
 import { hasScripts } from '@shared/scripts'
 import { useAppStore } from './app-store'
@@ -140,6 +148,8 @@ interface TabsState {
     key: TabKey,
     change: (draft: NonNullable<EnvironmentsTab['draft']>) => NonNullable<EnvironmentsTab['draft']>
   ): void
+  /** Undoes / redoes the last edit of the active tab (issue #10). */
+  stepEdit(direction: EditDirection): void
   /** Shows another environment in the manager tab (asks about unsaved edits first). */
   selectEnvironment(id: string | null): Promise<void>
   createEnvironment(name: string): Promise<void>
@@ -222,6 +232,23 @@ const containerContent = (data: ContainerSettingsData): ContainerContent => ({
   scriptFlow: data.scriptFlow
 })
 
+/**
+ * Undo / redo of each tab by `uid` (decision 149): only in memory, and outside the tab list
+ * so it never affects saving, the session or re-rendering.
+ */
+const histories = new Map<string, EditHistory<unknown>>()
+let composing = false
+
+/** The next edit of every tab is an undo step of its own. */
+export function sealEdits(): void {
+  for (const history of histories.values()) history.seal()
+}
+
+/** An input method started / finished composing (its input is one undo step). */
+export function setComposing(value: boolean): void {
+  composing = value
+}
+
 export const useTabsStore = create<TabsState>()((set, get) => {
   const find = (key: TabKey) => get().tabs.find((t) => t.key === key)
 
@@ -230,7 +257,23 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     set((s) => ({ tabs: s.tabs.map((t) => (t.key === key ? change(t as T) : t)) }))
   }
 
+  /** Edits a tab's draft (if it is that kind and loaded), remembering it for undo. */
+  function edit<T extends EditableTab>(
+    key: TabKey,
+    kind: T['kind'],
+    change: (draft: NonNullable<T['draft']>) => T['draft']
+  ): void {
+    const tab = find(key) as T | undefined
+    if (tab?.kind !== kind || !tab.draft) return
+    const draft = change(tab.draft as NonNullable<T['draft']>)
+    let history = histories.get(tab.uid)
+    if (!history) histories.set(tab.uid, (history = new EditHistory()))
+    history.record(tab.draft, draft, { now: Date.now(), composing })
+    patch<T>(key, (t) => ({ ...t, preview: false, draft }))
+  }
+
   function setActive(key: TabKey | null): void {
+    sealEdits()
     set({ activeKey: key })
     const tab = key ? find(key) : undefined
     const itemId = tab ? tabItemId(tab) : null
@@ -316,6 +359,8 @@ export const useTabsStore = create<TabsState>()((set, get) => {
           version: t.version + 1
         }))
       }
+      // What was read replaces the edits: nothing to go back to.
+      histories.delete(tab.uid)
       const loaded = find(key)
       if (loaded) ensureCollectionVariables(loaded)
     } catch (error) {
@@ -354,6 +399,7 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     sent: unknown,
     saved: T['saved']
   ): void {
+    sealEdits()
     patch<T>(key, (t) => {
       const unchanged = JSON.stringify(t.draft) === JSON.stringify(sent)
       return { ...t, saving: false, saved, draft: unchanged ? saved : t.draft }
@@ -423,9 +469,7 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     },
 
     updateMock(key, change) {
-      patch<MockTab>(key, (t) =>
-        t.kind === 'mock' && t.draft ? { ...t, draft: change(t.draft), preview: false } : t
-      )
+      edit<MockTab>(key, 'mock', change)
     },
 
     dropMock(id) {
@@ -530,15 +574,11 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     },
 
     updateRequest(key, change) {
-      patch<RequestTab>(key, (t) =>
-        t.kind === 'request' && t.draft ? { ...t, preview: false, draft: change(t.draft) } : t
-      )
+      edit<RequestTab>(key, 'request', change)
     },
 
     updateWs(key, change) {
-      patch<WsTab>(key, (t) =>
-        t.kind === 'websocket' && t.draft ? { ...t, preview: false, draft: change(t.draft) } : t
-      )
+      edit<WsTab>(key, 'websocket', change)
     },
 
     updateComposer(key, composer) {
@@ -546,15 +586,28 @@ export const useTabsStore = create<TabsState>()((set, get) => {
     },
 
     updateContainer(key, change) {
-      patch<ContainerTab>(key, (t) =>
-        t.kind === 'container' && t.draft ? { ...t, preview: false, draft: change(t.draft) } : t
-      )
+      edit<ContainerTab>(key, 'container', change)
     },
 
     updateEnvironment(key, change) {
-      patch<EnvironmentsTab>(key, (t) =>
-        t.kind === 'environments' && t.draft ? { ...t, draft: change(t.draft) } : t
-      )
+      edit<EnvironmentsTab>(key, 'environments', change)
+    },
+
+    stepEdit(direction) {
+      const tab = find(get().activeKey ?? '')
+      if (!tab || !isEditable(tab) || tab.status !== 'ready' || !tab.draft) return
+      const before = tab.draft
+      const next = histories
+        .get(tab.uid)
+        ?.step(direction, before, (d) => restoredDraft(tab, d as typeof before))
+      if (!next) return
+      patch<EditableTab>(tab.key, (t) => ({ ...t, preview: false, draft: next }) as EditableTab)
+      // Show what changed: its sub-tab, and which script.
+      const { editor, scriptPhase } = changedSubTabs(tab.kind, before, next)
+      if (editor[0] && !editor.includes(tab.subTabs.editor ?? '')) {
+        get().setSubTab(tab.key, 'editor', editor[0])
+      }
+      if (scriptPhase) get().setSubTab(tab.key, 'scriptPhase', scriptPhase)
     },
 
     async selectEnvironment(id) {
@@ -866,6 +919,13 @@ useTreeStore.subscribe((state, prev) => {
   if (state.tree === prev.tree || !state.loaded) return
   if (state.tree.workspaceId !== prev.tree.workspaceId) return
   useTabsStore.getState().treeChanged(state.tree)
+})
+
+// Closed tabs take their undo history with them.
+useTabsStore.subscribe((state, prev) => {
+  if (state.tabs === prev.tabs || histories.size === 0) return
+  const open = new Set(state.tabs.map((t) => t.uid))
+  for (const uid of histories.keys()) if (!open.has(uid)) histories.delete(uid)
 })
 
 export { isTabDirty }

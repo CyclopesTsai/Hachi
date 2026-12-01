@@ -13,7 +13,7 @@ export const shortcuts: Messages['shortcuts'] = {
   quit: 'Quit Hachi',
   reload: 'Reload the screen (development only)',
   edit: 'Edit',
-  undoRedo: 'Undo / Redo',
+  undoRedo: 'Undo / redo edits in the current tab (or text in a field)',
   cutCopyPaste: 'Cut / Copy / Paste',
   selectAll: 'Select all',
   tree: 'Tree on the left',

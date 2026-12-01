@@ -43,6 +43,7 @@ import { hachiSearch } from './search-panel'
 
 export type { CodeLanguage } from './code-theme'
 import { findVariableTokens, type VariableMap } from '@shared/variables'
+import { textChange } from '@renderer/lib/text-change'
 import { cn } from '@renderer/lib/utils'
 import { attachVariableHover } from '@renderer/lib/variable-hover'
 import { describeVariable } from '@renderer/lib/variables'
@@ -50,12 +51,12 @@ import { describeVariable } from '@renderer/lib/variables'
 /**
  * CodeMirror's `basicSetup` without the fold / unfold keyboard shortcuts (removed
  * by decision 49; folding stays available from the gutter).
+ * Undo history is added separately (`ownHistory`).
  */
 const editorSetup: Extension = [
   lineNumbers(),
   highlightActiveLineGutter(),
   highlightSpecialChars(),
-  history(),
   foldGutter(),
   drawSelection(),
   dropCursor(),
@@ -74,11 +75,12 @@ const editorSetup: Extension = [
     ...closeBracketsKeymap,
     ...defaultKeymap,
     ...searchKeymap,
-    ...historyKeymap,
     ...completionKeymap,
     ...lintKeymap
   ])
 ]
+
+const ownHistory: Extension = [history(), keymap.of(historyKeymap)]
 
 /** Colours `{{variables}}` by status and shows their value on hover. */
 function variableExtension(map: VariableMap | undefined): Extension {
@@ -164,6 +166,8 @@ export interface CodeEditorProps {
   wrap?: boolean
   /** Highlights `{{variables}}` against this map. */
   variables?: VariableMap
+  /** The value is part of a tab's draft, whose edit history undoes it (decision 149). */
+  tabHistory?: boolean
   className?: string
   'aria-label'?: string
   'data-testid'?: string
@@ -177,6 +181,7 @@ export function CodeEditor({
   readOnly = false,
   wrap = false,
   variables,
+  tabHistory = false,
   className,
   ...rest
 }: CodeEditorProps) {
@@ -203,6 +208,7 @@ export function CodeEditor({
         doc: value,
         extensions: [
           editorSetup,
+          tabHistory ? [] : ownHistory,
           editorTheme,
           editorPhrases(),
           c.language.of(languageExtension(language)),
@@ -226,9 +232,15 @@ export function CodeEditor({
 
   useEffect(() => {
     const editor = view.current
-    if (editor && editor.state.doc.toString() !== value) {
-      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } })
-    }
+    const change = editor ? textChange(editor.state.doc.toString(), value) : null
+    if (!editor || !change) return
+    const at = change.from + change.insert.length
+    editor.dispatch({
+      changes: change,
+      // After undo / redo, show where the text changed.
+      ...(tabHistory && editor.hasFocus ? { selection: { anchor: at }, scrollIntoView: true } : {})
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tabHistory never changes
   }, [value])
 
   useEffect(() => {
@@ -259,6 +271,7 @@ export function CodeEditor({
     <div
       ref={host}
       data-testid={rest['data-testid']}
+      data-undo-scope={readOnly ? 'none' : tabHistory ? undefined : 'native'}
       className={cn('min-h-0 overflow-hidden rounded-md border select-text', className)}
     />
   )

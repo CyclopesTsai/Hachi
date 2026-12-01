@@ -174,7 +174,7 @@ function createPanel(view: EditorView): Panel {
   ])
   replaceRow.hidden = true
 
-  const dom = el('div', { class: 'cm-hachi-search' })
+  const dom = el('div', { class: 'cm-hachi-search', 'data-undo-scope': 'native' })
   let expanded = false
   const toggle = iconButton('toggle', msg().editor.showReplace, chevron(), () => {
     expanded = !expanded

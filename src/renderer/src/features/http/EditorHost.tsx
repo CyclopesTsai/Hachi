@@ -4,6 +4,7 @@ import { findNode } from '@shared/tree'
 import { Button } from '@renderer/components/ui/button'
 import { EnvironmentsEditor } from '@renderer/features/environments/EnvironmentsEditor'
 import { TabBar } from '@renderer/features/tabs/TabBar'
+import { isEditable } from '@renderer/features/tabs/edit-history'
 import { tabTitle, type Tab } from '@renderer/features/tabs/tab-model'
 import { useTabsStore } from '@renderer/stores/tabs-store'
 import { MockEditor } from '@renderer/features/mock/MockEditor'
@@ -89,7 +90,11 @@ export function EditorHost() {
   const active = useTabsStore((s) => s.tabs.find((t) => t.key === s.activeKey))
   const hasTabs = useTabsStore((s) => s.tabs.length > 0)
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Undo / redo in here works on the active tab's edits (see undo-scope.ts).
+    <div
+      className="flex h-full min-h-0 flex-col"
+      data-undo-scope={active && isEditable(active) ? 'tab' : undefined}
+    >
       {hasTabs && <TabBar />}
       {active ? (
         <TabContent tab={active} />

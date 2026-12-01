@@ -27,6 +27,7 @@ import { CheckboxLabel, NativeSelect } from '@renderer/components/ui/native-sele
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { MOCK_SUB_TABS, subTabProps } from '@renderer/features/tabs/sub-tabs'
 import { isTabDirty, type MockTab } from '@renderer/features/tabs/tab-model'
+import { useDraftText } from '@renderer/hooks/use-draft-text'
 import { errorMessage } from '@renderer/lib/ipc'
 import { cn } from '@renderer/lib/utils'
 import { useMockStore } from '@renderer/stores/mock-store'
@@ -108,8 +109,8 @@ const looksJson = (text: string) => /^\s*[[{]/.test(text)
 // ---- HTTP routes ----------------------------------------------------------------
 
 function RouteDetail({ route, set }: { route: MockRoute; set: (r: MockRoute) => void }) {
-  const [delayText, setDelayText] = useState(String(route.delayMs))
-  const [statusText, setStatusText] = useState(String(route.status))
+  const [delayText, setDelayText] = useDraftText(route.delayMs)
+  const [statusText, setStatusText] = useDraftText(route.status)
   return (
     <div
       className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3"
@@ -145,8 +146,9 @@ function RouteDetail({ route, set }: { route: MockRoute; set: (r: MockRoute) => 
             className="h-8"
             value={statusText}
             onChange={(e) => {
-              setStatusText(e.target.value)
-              set({ ...route, status: clampInt(e.target.value, 100, 599) })
+              const status = clampInt(e.target.value, 100, 599)
+              setStatusText(e.target.value, status)
+              set({ ...route, status })
             }}
           />
         </Field>
@@ -159,8 +161,9 @@ function RouteDetail({ route, set }: { route: MockRoute; set: (r: MockRoute) => 
             className="h-8"
             value={delayText}
             onChange={(e) => {
-              setDelayText(e.target.value)
-              set({ ...route, delayMs: clampInt(e.target.value, 0, MOCK_DELAY_MAX_MS) })
+              const delayMs = clampInt(e.target.value, 0, MOCK_DELAY_MAX_MS)
+              setDelayText(e.target.value, delayMs)
+              set({ ...route, delayMs })
             }}
           />
         </Field>
@@ -185,6 +188,7 @@ function RouteDetail({ route, set }: { route: MockRoute; set: (r: MockRoute) => 
           className="min-h-32 flex-1 rounded-md border"
           language={looksJson(route.body) ? 'json' : 'text'}
           wrap
+          tabHistory
           value={route.body}
           onChange={(body) => set({ ...route, body })}
         />
@@ -674,7 +678,7 @@ export function MockEditor({ tab, title }: { tab: MockTab; title: string }) {
   const tabs = useTabsStore.getState()
   const dirty = isTabDirty(tab)
   const [error, setError] = useState<string | null>(null)
-  const [portText, setPortText] = useState(String(draft.port))
+  const [portText, setPortText] = useDraftText(draft.port)
   const update = (patch: Partial<MockSettings>) =>
     tabs.updateMock(tab.key, (d) => ({ ...d, ...patch }))
   const running = status?.running ?? false
@@ -759,8 +763,9 @@ export function MockEditor({ tab, title }: { tab: MockTab; title: string }) {
             className="h-7 w-24"
             value={portText}
             onChange={(e) => {
-              setPortText(e.target.value)
-              update({ port: clampInt(e.target.value, 1, 65535) })
+              const port = clampInt(e.target.value, 1, 65535)
+              setPortText(e.target.value, port)
+              update({ port })
             }}
           />
         </label>

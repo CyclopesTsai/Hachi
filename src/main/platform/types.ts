@@ -31,6 +31,12 @@ export interface PlatformAdapter {
   fileMenuSettings(openSettings: () => void): MenuItemConstructorOptions[]
   /** Items appended to the end of the File menu (macOS: Close Window; others: Exit). */
   fileMenuTail(): MenuItemConstructorOptions[]
+  /** Redo's standard key. */
+  readonly redoAccelerator: string
+  /** The Edit menu below Undo / Redo, as in Electron's own `editMenu`. */
+  editMenuItems(): MenuItemConstructorOptions[]
+  /** Undo / Redo while no window of the App has the focus (macOS: a system file panel). */
+  undoOutsideWindow(direction: 'undo' | 'redo'): void
   /** The Window menu, without keyboard shortcuts (Electron's role menu brings ⌘M / Ctrl+W). */
   windowMenu(minimize: () => void): MenuItemConstructorOptions
   /**

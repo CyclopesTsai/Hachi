@@ -34,7 +34,7 @@ function sections(mac: boolean, packaged: boolean): Section[] {
     {
       title: m.edit,
       rows: [
-        [`${mod}Z / ${mod}${shift}Z`, m.undoRedo],
+        [mac ? '⌘Z / ⌘⇧Z' : 'Ctrl+Z / Ctrl+Y', m.undoRedo],
         [`${mod}X / ${mod}C / ${mod}V`, m.cutCopyPaste],
         [`${mod}A`, m.selectAll]
       ]

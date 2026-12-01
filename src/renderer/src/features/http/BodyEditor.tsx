@@ -192,6 +192,7 @@ export function BodyEditor({
           language="json"
           wrap={wrap}
           variables={variables}
+          tabHistory
           value={body.json}
           onChange={(json) => set({ json })}
         />
@@ -204,6 +205,7 @@ export function BodyEditor({
           language={rawLanguage(body.rawContentType)}
           wrap={wrap}
           variables={variables}
+          tabHistory
           value={body.raw}
           onChange={(raw) => set({ raw })}
         />

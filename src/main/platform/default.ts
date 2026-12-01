@@ -58,6 +58,23 @@ export function createDefaultAdapter(id: 'win32' | 'linux'): PlatformAdapter {
       return [{ label: 'Settings…', click: openSettings }]
     },
 
+    redoAccelerator: id === 'win32' ? 'Ctrl+Y' : 'Shift+CmdOrCtrl+Z',
+
+    editMenuItems(): MenuItemConstructorOptions[] {
+      return [
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'delete' },
+        { type: 'separator' },
+        { role: 'selectAll' }
+      ]
+    },
+
+    undoOutsideWindow() {
+      // System dialogs have no menu bar here.
+    },
+
     windowMenu(minimize): MenuItemConstructorOptions {
       // Electron's Window role menu adds Close (Ctrl+W), which would clash with Close Tab.
       return { label: 'Window', submenu: [{ label: 'Minimize', click: minimize }] }

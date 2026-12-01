@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { wsCloseCodeSchema, type WsSettings } from '@shared/schemas/ws-request'
 import { utf8Bytes } from '@shared/ws'
 import { Input } from '@renderer/components/ui/input'
 import { Label } from '@renderer/components/ui/label'
 import { CheckboxLabel, NativeSelect } from '@renderer/components/ui/native-select'
+import { useDraftText } from '@renderer/hooks/use-draft-text'
 import { useAppStore } from '@renderer/stores/app-store'
 import { msg } from '@shared/i18n'
 
@@ -43,7 +43,7 @@ export function WsSettingsTab({
   const hb = settings.heartbeat
   const setHb = (patch: Partial<WsSettings['heartbeat']>) => set({ heartbeat: { ...hb, ...patch } })
   // The close code is typed freely and only stored when valid (1000 or 3000–4999).
-  const [closeCodeText, setCloseCodeText] = useState(String(settings.closeCode))
+  const [closeCodeText, setCloseCodeText] = useDraftText(settings.closeCode)
   const closeCodeValid = wsCloseCodeSchema.safeParse(Number(closeCodeText)).success
   const reasonBytes = utf8Bytes(settings.closeReason)
 
@@ -152,9 +152,10 @@ export function WsSettingsTab({
           aria-invalid={!closeCodeValid}
           value={closeCodeText}
           onChange={(e) => {
-            setCloseCodeText(e.target.value)
             const code = Number(e.target.value)
-            if (wsCloseCodeSchema.safeParse(code).success) set({ closeCode: code })
+            const valid = wsCloseCodeSchema.safeParse(code).success
+            setCloseCodeText(e.target.value, valid ? code : settings.closeCode)
+            if (valid) set({ closeCode: code })
           }}
         />
         <Input
