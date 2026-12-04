@@ -25,6 +25,7 @@ import { mockFromCollection } from '../services/mock/from-collection'
 import type { MockServers } from '../services/mock/mock-server'
 import type { MockStore } from '../services/mock/mock-store'
 import type { RunnerService } from '../services/runner-service'
+import type { UpdateChecker } from '../services/update-checker'
 import { DataFileError, parseDataFile } from '@shared/runner'
 import { readFile, stat } from 'node:fs/promises'
 import { ClientCertError, loadClientCertificate } from '../services/http/client-certs'
@@ -62,6 +63,7 @@ export interface IpcContext {
   defaultWorkspaceDir: string
   isTrustedSender(frameUrl: string | undefined): boolean
   openWorkspaceWithDialog(): Promise<WorkspaceInfo | null>
+  updates: UpdateChecker
 }
 
 type HandlerMap = { [C in InvokeChannel]: Handler<C> }
@@ -110,6 +112,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
       }
       if (input.websocket) await ctx.config.setWebsocket(input.websocket)
       if (input.clientCertificates) await ctx.config.setClientCertificates(input.clientCertificates)
+      if (input.updates) await ctx.config.setUpdates(input.updates)
       return ctx.config.get()
     },
     [INVOKE.configCheckClientCertificate]: async (input) => {
@@ -121,6 +124,9 @@ export function registerIpcHandlers(ctx: IpcContext): void {
         throw error
       }
     },
+    [INVOKE.updateGetStatus]: () => ctx.updates.status(),
+    [INVOKE.updateCheck]: () => ctx.updates.check(),
+    [INVOKE.updateSkip]: (input) => ctx.updates.skip(input.version),
     [INVOKE.workspaceGetCurrent]: () => ctx.workspaces.getCurrent(),
     [INVOKE.workspaceCreate]: (input) => ctx.workspaces.create(input),
     [INVOKE.workspaceOpen]: (input) => ctx.workspaces.open(input.path),

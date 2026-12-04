@@ -15,6 +15,9 @@ export const INVOKE = {
   configGet: 'config:get',
   configUpdate: 'config:update',
   configCheckClientCertificate: 'config:checkClientCertificate',
+  updateGetStatus: 'update:getStatus',
+  updateCheck: 'update:check',
+  updateSkip: 'update:skip',
   workspaceGetCurrent: 'workspace:getCurrent',
   workspaceCreate: 'workspace:create',
   workspaceOpen: 'workspace:open',
@@ -141,7 +144,8 @@ export const EVENTS = {
   wsEvent: 'ws:event',
   appCloseRequested: 'app:closeRequested',
   gitPrompt: 'git:prompt',
-  mockEvent: 'mock:event'
+  mockEvent: 'mock:event',
+  updateChanged: 'update:changed'
 } as const
 
 export type EventChannel = (typeof EVENTS)[keyof typeof EVENTS]
@@ -162,6 +166,7 @@ export const MENU_COMMANDS = [
   'import.file',
   'import.curl',
   'import.bruno',
-  'help.shortcuts'
+  'help.shortcuts',
+  'help.checkUpdates'
 ] as const
 export type MenuCommand = (typeof MENU_COMMANDS)[number]

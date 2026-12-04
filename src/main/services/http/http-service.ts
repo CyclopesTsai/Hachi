@@ -486,17 +486,26 @@ export class HttpService {
   }
 
   /**
-   * GETs a public HTTPS document (the CCADB reports, issue #7) through the App's proxy,
-   * always verifying the certificate. Rejects on any failure or non-200 status.
+   * GETs a public document (the CCADB reports, issue #7; the latest release, decision 150)
+   * through the App's proxy, always verifying the certificate, without cookies or
+   * credentials. Rejects when no response came back.
    */
-  private async fetchPublicText(url: string): Promise<string> {
+  async fetchPublic(
+    url: string,
+    options: {
+      runId: string
+      maxBytes: number
+      timeoutMs: number
+      headers?: [string, string][]
+    }
+  ): Promise<{ status: number; text: string }> {
     const built: BuiltRequest = {
       method: 'GET',
       url,
-      headers: [['User-Agent', this.deps.userAgent]],
+      headers: [['User-Agent', this.deps.userAgent], ...(options.headers ?? [])],
       body: null,
       options: {
-        timeoutMs: 60_000,
+        timeoutMs: options.timeoutMs,
         validateSSL: true,
         followRedirects: true,
         maxRedirects: 3,
@@ -506,17 +515,28 @@ export class HttpService {
     }
     const proxyUrl = await this.proxyFor(built)
     const { result, body } = await sendHttp(built, {
-      runId: 'ccadb',
+      runId: options.runId,
       proxyUrl,
       proxyAuth: this.proxyAuth(proxyUrl),
       signal: new AbortController().signal,
-      maxResponseBytes: CCADB_MAX_REPORT_BYTES
+      maxResponseBytes: options.maxBytes
     })
-    if (result.kind === 'error')
-      throw new Error(msg().tlsCheck.programs.downloadFailed(result.message))
-    if (result.status !== 200)
-      throw new Error(msg().tlsCheck.programs.downloadFailed(`HTTP ${result.status}`))
-    return body ? body.toString('utf8') : ''
+    if (result.kind === 'error') throw new Error(result.message)
+    return { status: result.status, text: body ? body.toString('utf8') : '' }
+  }
+
+  /** A CCADB report; rejects on any failure or non-200 status. */
+  private async fetchPublicText(url: string): Promise<string> {
+    const failed = (detail: string) => new Error(msg().tlsCheck.programs.downloadFailed(detail))
+    const response = await this.fetchPublic(url, {
+      runId: 'ccadb',
+      maxBytes: CCADB_MAX_REPORT_BYTES,
+      timeoutMs: 60_000
+    }).catch((error: unknown) => {
+      throw failed(error instanceof Error ? error.message : String(error))
+    })
+    if (response.status !== 200) throw failed(`HTTP ${response.status}`)
+    return response.text
   }
 
   /** The OAuth 2.0 settings with variables substituted, as they are when sending. */

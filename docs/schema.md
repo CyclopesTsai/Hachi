@@ -108,7 +108,13 @@
       "pfxPath": "",
       "passphrase": "" // 加密私鑰或 PKCS#12 的密碼；和 Proxy 密碼一樣以明文存在 app-config.json
     }
-  ]
+  ],
+  "updates": {
+    // 檢查新版本（GitHub Releases）
+    "autoCheck": true, // 啟動時檢查，最多每天一次
+    "skippedVersion": null, // 略過的版本（"x.y.z"），狀態列不提醒這個版本
+    "lastCheck": null // 上次查到的結果：{ "at": "2026-12-04T00:00:00.000Z", "version": "0.14.0", "publishedAt": "…" | null }
+  }
 }
 ```
 

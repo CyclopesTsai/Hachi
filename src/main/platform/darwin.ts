@@ -40,13 +40,14 @@ export const darwinAdapter: PlatformAdapter = {
     })
   },
 
-  leadingMenus(openSettings): MenuItemConstructorOptions[] {
+  leadingMenus({ openSettings, checkForUpdates }): MenuItemConstructorOptions[] {
     // macOS always titles the first menu with the app name; set label explicitly for dev runs.
     return [
       {
         label: APP_NAME,
         submenu: [
           { role: 'about', label: `About ${APP_NAME}` },
+          { label: 'Check for Updates…', click: checkForUpdates },
           { type: 'separator' },
           // No ⌘, / ⌘H / ⌥⌘H shortcuts (decision 49), so plain items instead of roles.
           { label: 'Settings…', click: openSettings },

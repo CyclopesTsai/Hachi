@@ -4,6 +4,7 @@
  */
 import type { SerializedError } from '../errors'
 import type { Language } from '../i18n'
+import type { UpdateCheckResult, UpdateStatus } from '../update'
 import type {
   ContainerSettingsData,
   HttpResult,
@@ -105,6 +106,12 @@ export interface ConfigUpdateInput {
   websocket?: WebsocketSettings
   /** The whole list (decision 147). */
   clientCertificates?: ClientCertificate[]
+  /** Startup check for a newer version (decision 150). */
+  updates?: { autoCheck: boolean }
+}
+
+export interface UpdateSkipInput {
+  version: string | null
 }
 
 export interface WorkspaceCreateInput {
@@ -496,6 +503,12 @@ export interface InvokeMap {
     input: ClientCertificate
     output: { error: string | null }
   }
+  /** What the last check found (decision 150); asks nothing. */
+  'update:getStatus': { input: void; output: UpdateStatus }
+  /** Asks GitHub for the latest release now. */
+  'update:check': { input: void; output: UpdateCheckResult }
+  /** No status-bar reminder for this version; null reminds again. */
+  'update:skip': { input: UpdateSkipInput; output: UpdateStatus }
   'workspace:getCurrent': { input: void; output: WorkspaceInfo | null }
   'workspace:create': { input: WorkspaceCreateInput; output: WorkspaceInfo }
   'workspace:open': { input: WorkspacePathInput; output: WorkspaceInfo }
@@ -647,6 +660,7 @@ export interface EventPayloads {
   'app:closeRequested': CloseRequest
   'git:prompt': GitPrompt
   'mock:event': MockEvent
+  'update:changed': UpdateStatus
 }
 
 export interface HachiApi {
@@ -664,6 +678,11 @@ export interface HachiApi {
     get: InvokeFn<'config:get'>
     update: InvokeFn<'config:update'>
     checkClientCertificate: InvokeFn<'config:checkClientCertificate'>
+  }
+  update: {
+    getStatus: InvokeFn<'update:getStatus'>
+    check: InvokeFn<'update:check'>
+    skip: InvokeFn<'update:skip'>
   }
   workspace: {
     getCurrent: InvokeFn<'workspace:getCurrent'>

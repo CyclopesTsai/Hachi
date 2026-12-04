@@ -27,6 +27,7 @@ import { EnvironmentSelect } from '@renderer/features/environments/EnvironmentSe
 import { HistoryUsageIndicator } from '@renderer/features/history/HistoryUsageIndicator'
 import { EditorHost } from '@renderer/features/http/EditorHost'
 import { WorkspaceSettingsDialog } from '@renderer/features/settings/SettingsDialogs'
+import { UpdateIndicator } from '@renderer/features/settings/UpdateDialog'
 import { FileDropZone } from '@renderer/features/transfer/TransferDialogs'
 import { reveal, revealLabel } from '@renderer/lib/reveal'
 import { useAppStore } from '@renderer/stores/app-store'
@@ -113,6 +114,7 @@ export function WorkspaceShell({ workspace }: { workspace: WorkspaceInfo }) {
       </div>
 
       <footer className="flex h-6 shrink-0 items-center justify-end gap-2 border-t px-2 text-[11px]">
+        <UpdateIndicator />
         <HistoryUsageIndicator />
       </footer>
 

@@ -25,6 +25,8 @@ export interface MenuActions {
   importBruno(): void
   /** Help → Keyboard Shortcuts (decision 96, no shortcut). */
   showShortcuts(): void
+  /** Check for Updates… (decision 150, no shortcut): macOS app menu, elsewhere Help. */
+  checkForUpdates(): void
 }
 
 export interface MenuOptions {
@@ -80,7 +82,10 @@ export function buildMenuTemplate(
         ]
 
   return [
-    ...platform.leadingMenus(() => actions.openSettings()),
+    ...platform.leadingMenus({
+      openSettings: () => actions.openSettings(),
+      checkForUpdates: () => actions.checkForUpdates()
+    }),
     {
       label: 'File',
       submenu: [
@@ -145,7 +150,9 @@ export function buildMenuTemplate(
       ]
     },
     platform.windowMenu(() => focusedWindow()?.minimize()),
-    platform.helpMenu([{ label: 'Keyboard Shortcuts', click: () => actions.showShortcuts() }])
+    platform.helpMenu([{ label: 'Keyboard Shortcuts', click: () => actions.showShortcuts() }], () =>
+      actions.checkForUpdates()
+    )
   ]
 }
 

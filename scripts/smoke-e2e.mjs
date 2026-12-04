@@ -30,6 +30,9 @@ const userData = path.join(tmp, 'userData')
 const docs = path.join(tmp, 'Documents', 'Hachi')
 const trashDir = path.join(tmp, 'Trash')
 await mkdir(shots, { recursive: true })
+// What the test server answers as GitHub's latest release (decision 150).
+const appVersion = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version
+let latestRelease = appVersion
 
 // Local HTTP server for the Phase 2 checks.
 const BIG_SIZE = 11 * 1024 * 1024
@@ -80,6 +83,12 @@ const testServer = await new Promise((resolve) => {
         ok
           ? '{"access_token":"e2e-token","token_type":"Bearer","expires_in":3600}'
           : '{"error":"invalid_client"}'
+      )
+    } else if (url.pathname === '/update/latest') {
+      // Stands in for GitHub's latest-release API (decision 150).
+      res.setHeader('content-type', 'application/json')
+      res.end(
+        JSON.stringify({ tag_name: `v${latestRelease}`, published_at: '2026-12-10T08:00:00Z' })
       )
     } else if (url.pathname === '/redirect') {
       const n = Number(url.searchParams.get('n') ?? '1')
@@ -273,6 +282,8 @@ async function launch(env = {}) {
       GIT_CONFIG_NOSYSTEM: '1',
       // The checks read Chinese texts: a Chinese system language whatever the OS (issue #6).
       HACHI_SYSTEM_LANGUAGE: 'zh-TW',
+      // The update check asks the test server, never GitHub (decision 150).
+      HACHI_UPDATE_URL: `${testServer.url}/update/latest`,
       ...env
     }
   })
@@ -442,6 +453,7 @@ try {
       'session',
       'transfer',
       'tree',
+      'update',
       'variables',
       'workspace',
       'ws'
@@ -568,6 +580,16 @@ try {
   await page.screenshot({ path: path.join(shots, '2-workspace.png') })
   assert.ok(await logoLoaded(page), 'logo in the title bar')
   step('creating a Workspace from the onboarding form opens it')
+
+  // Decision 150: the startup check asked the (test) release API and remembered the answer.
+  await waitUntil(
+    async () =>
+      (await readJson(path.join(userData, 'app-config.json'))).updates.lastCheck?.version ===
+      appVersion,
+    'startup update check saved'
+  )
+  assert.equal(await page.getByTestId('update-indicator').count(), 0, 'no reminder when current')
+  step('startup update check: the latest release is this version, no status bar reminder')
 
   const wsDir = path.join(docs, 'Smoke API')
   assert.deepEqual((await readdir(wsDir)).sort(), [
@@ -2393,6 +2415,32 @@ try {
   )
   await page.keyboard.press('Escape')
   await shortcuts.waitFor({ state: 'hidden' })
+
+  // ---- Decision 150: Check for Updates… (Hachi menu on macOS, Help elsewhere) ----
+  latestRelease = '99.0.0'
+  await clickMenu(app, 'Check for Updates…')
+  const updateDialog = page.getByTestId('update-dialog')
+  await updateDialog.locator('[data-testid="update-result"][data-state="newer"]').waitFor()
+  assert.ok(
+    (await updateDialog.innerText()).includes(`Hachi 99.0.0 已發佈，目前使用的是 ${appVersion}`)
+  )
+  assert.equal(
+    await page.getByTestId('update-download').getAttribute('href'),
+    'https://github.com/CyclopesTsai/Hachi/releases/tag/v99.0.0'
+  )
+  await page.getByTestId('update-indicator').getByText('新版本 99.0.0').waitFor()
+  await page.getByTestId('update-skip').click()
+  await page.getByTestId('update-indicator').waitFor({ state: 'detached' })
+  await updateDialog.getByText('已略過這個版本').waitFor()
+  await waitUntil(
+    async () =>
+      (await readJson(path.join(userData, 'app-config.json'))).updates.skippedVersion === '99.0.0',
+    'skipped version saved'
+  )
+  await page.keyboard.press('Escape')
+  await updateDialog.waitFor({ state: 'hidden' })
+  latestRelease = appVersion
+  step('Check for Updates…: newer release, download link to its page, skip hides the reminder')
 
   const selectedName = () =>
     page.locator('[data-testid="tree-row"][aria-selected="true"]').getAttribute('data-name')

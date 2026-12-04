@@ -84,12 +84,13 @@ export function createDefaultAdapter(id: 'win32' | 'linux'): PlatformAdapter {
       return [{ role: 'quit', label: 'Exit' }]
     },
 
-    helpMenu(items: MenuItemConstructorOptions[]): MenuItemConstructorOptions {
+    helpMenu(items: MenuItemConstructorOptions[], checkForUpdates): MenuItemConstructorOptions {
       return {
         role: 'help',
         submenu: [
           ...items,
           { type: 'separator' },
+          { label: 'Check for Updates…', click: checkForUpdates },
           { label: `About ${APP_NAME}`, click: showAboutDialog }
         ]
       }

@@ -13,6 +13,7 @@ import {
   type ProxySettings,
   type Theme,
   type UiSettings,
+  type UpdateSettings,
   type WindowState
 } from '@shared/schemas/app-config'
 import { writeJsonAtomic } from './fs/atomic-write'
@@ -115,6 +116,13 @@ export class ConfigService {
     return this.update((c) => {
       c.clientCertificates = list
     })
+  }
+
+  /** Update-check settings and state (decision 150). The last check is saved quietly. */
+  setUpdates(updates: Partial<UpdateSettings>, notify = true): Promise<AppConfig> {
+    return this.update((c) => {
+      c.updates = { ...c.updates, ...updates }
+    }, notify)
   }
 
   setWebsocket(websocket: WebsocketSettings): Promise<AppConfig> {

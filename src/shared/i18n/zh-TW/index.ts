@@ -18,6 +18,7 @@ import { httpMain } from './http-main'
 import { git } from './git'
 import { gitMain } from './git-main'
 import { mock } from './mock'
+import { update } from './update'
 import { runner } from './runner'
 import { runnerMain } from './runner-main'
 import { auth, scripts } from './scripts'
@@ -44,6 +45,7 @@ export const zhTW = {
   transfer,
   git,
   mock,
+  update,
   runner,
   tlsCheck,
   gitMain,

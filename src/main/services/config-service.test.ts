@@ -50,7 +50,8 @@ describe('ConfigService', () => {
       websocket: { messageLimit: 100 },
       scripts: { trustedWorkspaces: [] },
       fileAccess: { trustedWorkspaces: [] },
-      clientCertificates: []
+      clientCertificates: [],
+      updates: { autoCheck: true, skippedVersion: null, lastCheck: null }
     })
     expect(await readDisk()).toEqual(config)
   })

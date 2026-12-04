@@ -108,9 +108,18 @@ export const inputSchemas = {
       .optional(),
     history: historySettingsSchema.optional(),
     websocket: websocketSettingsSchema.optional(),
-    clientCertificates: z.array(clientCertificateSchema).max(CLIENT_CERTS_MAX).optional()
+    clientCertificates: z.array(clientCertificateSchema).max(CLIENT_CERTS_MAX).optional(),
+    updates: z.strictObject({ autoCheck: z.boolean() }).optional()
   }),
   [INVOKE.configCheckClientCertificate]: clientCertificateSchema,
+  [INVOKE.updateGetStatus]: noInput,
+  [INVOKE.updateCheck]: noInput,
+  [INVOKE.updateSkip]: z.strictObject({
+    version: z
+      .string()
+      .regex(/^\d{1,9}\.\d{1,9}\.\d{1,9}$/)
+      .nullable()
+  }),
   [INVOKE.workspaceGetCurrent]: noInput,
   [INVOKE.workspaceCreate]: z.strictObject({
     name: workspaceNameSchema,

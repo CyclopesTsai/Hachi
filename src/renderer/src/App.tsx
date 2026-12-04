@@ -17,6 +17,7 @@ import { WelcomeScreen } from '@renderer/features/onboarding/WelcomeScreen'
 import { AppSettingsDialog } from '@renderer/features/settings/SettingsDialogs'
 import { ClientCertsDialog } from '@renderer/features/settings/ClientCertsDialog'
 import { ShortcutsDialog } from '@renderer/features/settings/ShortcutsDialog'
+import { UpdateDialog } from '@renderer/features/settings/UpdateDialog'
 import { useShortcutsDialog } from '@renderer/stores/shortcuts-store'
 import { SaveAsDialog } from '@renderer/features/tabs/SaveAsDialog'
 import {
@@ -40,6 +41,7 @@ import { useTransferStore } from '@renderer/stores/transfer-store'
 import { useMockStore } from '@renderer/stores/mock-store'
 import { useRunnerStore } from '@renderer/stores/runner-store'
 import { useTreeStore } from '@renderer/stores/tree-store'
+import { useUpdateStore } from '@renderer/stores/update-store'
 import { isLive, useWsStore } from '@renderer/stores/ws-store'
 
 function useMainProcessEvents(): void {
@@ -57,6 +59,9 @@ function useMainProcessEvents(): void {
       window.hachi.on(EVENTS.wsEvent, (payload) => useWsStore.getState().handleEvent(payload)),
       window.hachi.on(EVENTS.runnerEvent, (event) => useRunnerStore.getState().handleEvent(event)),
       window.hachi.on(EVENTS.mockEvent, (event) => useMockStore.getState().handleEvent(event)),
+      window.hachi.on(EVENTS.updateChanged, (status) =>
+        useUpdateStore.getState().statusChanged(status)
+      ),
       window.hachi.on(EVENTS.variablesChanged, (event) => {
         void useEnvStore.getState().variablesChanged(event)
         useTabsStore.getState().variablesChanged(event)
@@ -107,6 +112,9 @@ function useMainProcessEvents(): void {
           case 'help.shortcuts':
             useShortcutsDialog.getState().setOpen(true)
             break
+          case 'help.checkUpdates':
+            void useUpdateStore.getState().checkNow()
+            break
           case 'import.bruno':
             if (store().currentWorkspace) void useTransferStore.getState().importBrunoFolder()
             else store().setNotice(msg().common.needWorkspaceToImport)
@@ -118,6 +126,8 @@ function useMainProcessEvents(): void {
         }
       })
     ]
+    // What the last update check found (decision 150); the startup check pushes changes.
+    void useUpdateStore.getState().load()
     return () => offs.forEach((off) => off())
   }, [])
 }
@@ -275,6 +285,7 @@ export function App() {
       <ScriptTrustDialog />
       <FileTrustDialog />
       <ShortcutsDialog />
+      <UpdateDialog />
       <CurlImportDialog />
       <ExportDialog />
       <BrunoPickDialog />

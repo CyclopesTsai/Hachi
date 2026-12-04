@@ -26,7 +26,10 @@ export interface SystemTrustVerdict {
 export interface PlatformAdapter {
   readonly id: 'darwin' | 'win32' | 'linux'
   /** Menus prepended to the menu bar (macOS: the application menu named "Hachi"). */
-  leadingMenus(openSettings: () => void): MenuItemConstructorOptions[]
+  leadingMenus(actions: {
+    openSettings: () => void
+    checkForUpdates: () => void
+  }): MenuItemConstructorOptions[]
   /** "Settings…" in the File menu (non-macOS; macOS has it in the app menu). */
   fileMenuSettings(openSettings: () => void): MenuItemConstructorOptions[]
   /** Items appended to the end of the File menu (macOS: Close Window; others: Exit). */
@@ -40,10 +43,13 @@ export interface PlatformAdapter {
   /** The Window menu, without keyboard shortcuts (Electron's role menu brings ⌘M / Ctrl+W). */
   windowMenu(minimize: () => void): MenuItemConstructorOptions
   /**
-   * The Help menu: `items` (e.g. Keyboard Shortcuts) plus, on non-macOS, About (there is
-   * no app menu there).
+   * The Help menu: `items` (e.g. Keyboard Shortcuts) plus, on non-macOS, Check for Updates…
+   * and About (there is no app menu there).
    */
-  helpMenu(items: MenuItemConstructorOptions[]): MenuItemConstructorOptions
+  helpMenu(
+    items: MenuItemConstructorOptions[],
+    checkForUpdates: () => void
+  ): MenuItemConstructorOptions
   /**
    * Where git may be installed besides PATH (decision 111): GUI apps get a short PATH on
    * macOS, and Git for Windows is often not on it.

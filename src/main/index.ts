@@ -16,6 +16,7 @@ import { hasScripts, SCRIPT_TOTAL_TIMEOUT_DEFAULT_MS } from '@shared/scripts'
 import { findRequestByPath } from '@shared/tree'
 import { SESSIONS_DIR } from '@shared/schemas/session'
 import { EVENTS, type EventChannel, type MenuCommand } from '@shared/ipc/channels'
+import { LATEST_RELEASE_API } from '@shared/update'
 import { selectDirectory } from './dialogs'
 import { createSenderValidator } from './ipc/handler'
 import { registerIpcHandlers } from './ipc/register'
@@ -41,6 +42,7 @@ import { MockServers } from './services/mock/mock-server'
 import { MockStore } from './services/mock/mock-store'
 import { RequestExecutor } from './services/http/executor'
 import { RunnerService } from './services/runner-service'
+import { UpdateChecker } from './services/update-checker'
 import { WorkspaceService } from './services/workspace-service'
 import { loadRedoc } from './redoc'
 import { createMainWindow, getRendererUrl } from './window'
@@ -177,6 +179,27 @@ async function bootstrap(): Promise<void> {
       appleRoots: () => platform.appleRootCertificates()
     },
     ccadbDir: path.join(app.getPath('userData'), 'ccadb')
+  })
+  // Newer version on GitHub Releases (decision 150). HACHI_UPDATE_URL: a test server.
+  const updates = new UpdateChecker({
+    currentVersion: app.getVersion(),
+    url: process.env.HACHI_UPDATE_URL || LATEST_RELEASE_API,
+    fetch: (url) =>
+      http.fetchPublic(url, {
+        runId: 'update-check',
+        maxBytes: 1024 * 1024,
+        timeoutMs: 30_000,
+        headers: [
+          ['Accept', 'application/vnd.github+json'],
+          ['X-GitHub-Api-Version', '2022-11-28']
+        ]
+      }),
+    getSettings: () => config.get().updates,
+    saveSettings: async (patch, notify) => {
+      await config.setUpdates(patch, notify)
+    },
+    emit: (status) => send(EVENTS.updateChanged, status),
+    log: (message) => console.warn(message)
   })
   const transfer = new TransferService(collections, environments, loadRedoc)
   // git asks for credentials through a dialog (decision 113). The helper runs this
@@ -446,6 +469,7 @@ async function bootstrap(): Promise<void> {
     importCurl: () => sendMenuCommand('import.curl'),
     importBruno: () => sendMenuCommand('import.bruno'),
     showShortcuts: () => sendMenuCommand('help.shortcuts'),
+    checkForUpdates: () => sendMenuCommand('help.checkUpdates'),
     openWorkspace: () => sendMenuCommand('workspace.open'),
     openRecentWorkspace: (workspacePath) =>
       sendMenuCommand('workspace.openRecent', { path: workspacePath }),
@@ -460,7 +484,11 @@ async function bootstrap(): Promise<void> {
     developerItems: !app.isPackaged && process.env.HACHI_PRODUCTION_MENU !== '1'
   }
   installMenu(config.get().recentWorkspaces, menuActions, menuOptions)
+  let autoCheck = config.get().updates.autoCheck
   config.onChange((next) => {
+    // Turning the startup check on checks now (when the last check is a day old).
+    if (next.updates.autoCheck && !autoCheck) void updates.autoCheck()
+    autoCheck = next.updates.autoCheck
     setLanguage(effectiveLanguage(next.ui.language, systemLang))
     installMenu(next.recentWorkspaces, menuActions, menuOptions)
     send(EVENTS.configChanged, next)
@@ -498,10 +526,12 @@ async function bootstrap(): Promise<void> {
     defaultWorkspaceDir,
     getWindow: () => mainWindow,
     isTrustedSender,
-    openWorkspaceWithDialog
+    openWorkspaceWithDialog,
+    updates
   })
 
   await ensureWindow()
+  void updates.autoCheck()
 
   // macOS: re-create the window when the dock icon is clicked and no window is open.
   app.on('activate', () => {

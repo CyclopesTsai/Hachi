@@ -34,6 +34,7 @@ import { CheckboxLabel } from '@renderer/components/ui/native-select'
 import { errorMessage, unwrap } from '@renderer/lib/ipc'
 import { useAppStore } from '@renderer/stores/app-store'
 import { useHistoryStore } from '@renderer/stores/history-store'
+import { useUpdateStore } from '@renderer/stores/update-store'
 import { LanguageSelect } from './LanguageSelect'
 
 function Row({
@@ -303,11 +304,13 @@ function AppSettingsForm({
   initial,
   initialHistoryLimit,
   initialMessageLimit,
+  initialAutoCheck,
   onDone
 }: {
   initial: ProxySettings
   initialHistoryLimit: number
   initialMessageLimit: number
+  initialAutoCheck: boolean
   onDone: () => void
 }) {
   const updateConfig = useAppStore((s) => s.updateConfig)
@@ -319,6 +322,7 @@ function AppSettingsForm({
   const [historyLimit, setHistoryLimit] = useState(String(initialHistoryLimit))
   const [messageLimitText, setMessageLimitText] = useState(String(initialMessageLimit))
   const messageLimit = clampInt(messageLimitText, WS_MESSAGE_LIMIT_MIN, WS_MESSAGE_LIMIT_MAX)
+  const [autoCheck, setAutoCheck] = useState(initialAutoCheck)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (patch: Partial<ProxySettings>) => setProxy({ ...proxy, ...patch })
@@ -339,7 +343,8 @@ function AppSettingsForm({
       await updateConfig({
         proxy: { ...proxy, url: proxy.url.trim(), bypass },
         history: { maxEntries: limit },
-        websocket: { messageLimit }
+        websocket: { messageLimit },
+        updates: { autoCheck }
       })
       onDone()
     } catch (err) {
@@ -463,6 +468,29 @@ function AppSettingsForm({
             {m.clientCertsManage}
           </Button>
         </Row>
+        <Row label={msg().update.settingsLabel}>
+          <label className="inline-flex min-w-0 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              data-testid="update-auto-check"
+              checked={autoCheck}
+              onChange={(e) => setAutoCheck(e.target.checked)}
+            />
+            {msg().update.autoCheck}
+          </label>
+        </Row>
+        <Row label="">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="update-check-now"
+            onClick={() => void useUpdateStore.getState().checkNow()}
+          >
+            {msg().update.checkNow}
+          </Button>
+        </Row>
       </div>
       <Footer busy={busy} error={error} />
     </form>
@@ -510,6 +538,7 @@ export function AppSettingsDialog() {
   const proxy = useAppStore((s) => s.config?.proxy)
   const historyLimit = useAppStore((s) => s.config?.history.maxEntries)
   const messageLimit = useAppStore((s) => s.config?.websocket.messageLimit)
+  const autoCheck = useAppStore((s) => s.config?.updates.autoCheck)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent data-testid="app-settings-dialog" className="max-w-lg">
@@ -518,6 +547,7 @@ export function AppSettingsDialog() {
             initial={proxy}
             initialHistoryLimit={historyLimit}
             initialMessageLimit={messageLimit}
+            initialAutoCheck={autoCheck ?? true}
             onDone={() => setOpen(false)}
           />
         )}

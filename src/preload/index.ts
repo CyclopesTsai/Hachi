@@ -29,6 +29,11 @@ const api: HachiApi = {
     update: (input) => invoke(INVOKE.configUpdate, input),
     checkClientCertificate: (input) => invoke(INVOKE.configCheckClientCertificate, input)
   },
+  update: {
+    getStatus: () => invoke(INVOKE.updateGetStatus),
+    check: () => invoke(INVOKE.updateCheck),
+    skip: (input) => invoke(INVOKE.updateSkip, input)
+  },
   workspace: {
     getCurrent: () => invoke(INVOKE.workspaceGetCurrent),
     create: (input) => invoke(INVOKE.workspaceCreate, input),

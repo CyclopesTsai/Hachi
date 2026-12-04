@@ -120,6 +120,24 @@ export const clientCertificateSchema = z.object({
 })
 export type ClientCertificate = z.infer<typeof clientCertificateSchema>
 
+/** Checking for a newer version on GitHub Releases (decision 150). */
+export const updateSettingsSchema = z.object({
+  /** Check at startup, at most once a day. */
+  autoCheck: z.boolean().default(true),
+  /** No status-bar reminder for this version ("0.14.0"). */
+  skippedVersion: z.string().max(64).nullable().default(null),
+  /** The last successful check: shown again after a restart without asking GitHub. */
+  lastCheck: z
+    .object({
+      at: z.string().max(64),
+      version: z.string().max(64),
+      publishedAt: z.string().max(64).nullable()
+    })
+    .nullable()
+    .default(null)
+})
+export type UpdateSettings = z.infer<typeof updateSettingsSchema>
+
 export const appConfigSchema = z.object({
   version: z.literal(APP_CONFIG_VERSION),
   theme: themeSchema.default('system'),
@@ -132,7 +150,8 @@ export const appConfigSchema = z.object({
   websocket: websocketSettingsSchema.prefault({}),
   scripts: scriptSettingsSchema.prefault({}),
   fileAccess: fileAccessSettingsSchema.prefault({}),
-  clientCertificates: z.array(clientCertificateSchema).max(CLIENT_CERTS_MAX).default([])
+  clientCertificates: z.array(clientCertificateSchema).max(CLIENT_CERTS_MAX).default([]),
+  updates: updateSettingsSchema.prefault({})
 })
 export type AppConfig = z.infer<typeof appConfigSchema>
 
