@@ -46,6 +46,8 @@ Hachi 的定位類似 Postman / Bruno：不需要帳號、不上雲、不用資�
 - **macOS**：第一次開啟會被擋下。先打開一次，再到「**系統設定 → 隱私權與安全性**」按「**強制打開**」。
 - **Windows**：出現「Windows 已保護您的電腦」時，按「**其他資訊 → 仍要執行**」。
 
+**更新**：Hachi 啟動時會檢查有沒有新版本（每天最多一次，可在 App 設定關閉），也可以手動選「**Check for Updates…**」（macOS 在 Hachi 選單，Windows 在 Help 選單）。Windows 安裝版會在 App 內下載新版本，重新啟動就完成更新，也可以設定在背景自動下載；macOS 與免安裝版則會開啟下載頁面。
+
 Git 功能使用電腦上安裝的 git（Windows 請安裝 [Git for Windows](https://git-scm.com/download/win)）。
 
 ## 從原始碼建置

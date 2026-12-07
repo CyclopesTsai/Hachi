@@ -46,6 +46,8 @@ The builds are not code-signed yet:
 - **macOS**: the first time, macOS blocks the app. Open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 - **Windows**: SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
 
+**Updates**: Hachi checks for a new version at startup (at most once a day; you can turn this off in App Settings), or when you choose **Check for Updates…** (in the Hachi menu on macOS, the Help menu on Windows). With the Windows installer, Hachi downloads the new version and installs it when you restart; you can also let it download in the background. On macOS and with the portable exe, it opens the download page instead.
+
 Git features use the git installed on your computer ([Git for Windows](https://git-scm.com/download/win) on Windows).
 
 ## Build from source
