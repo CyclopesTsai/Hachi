@@ -1,5 +1,5 @@
-# Builds Hachi for macOS (dmg, arm64 + x64) and Windows (x64 installer + portable exe),
-# decisions 95, 97, 123, with the update metadata the App installs from (decision 151):
+# Builds Hachi for macOS (dmg, Apple Silicon only) and Windows (x64 installer + portable exe),
+# decisions 95, 97, 123, 152, with the update metadata the App installs from (decision 151):
 # latest.yml + blockmap (Windows installer), latest-mac.yml + zips (Developer ID builds only).
 #   - Push a tag like v0.2.0 (must match package.json "version"): each platform builds, runs
 #     the smoke test against its packaged app, then one GitHub Release gets every file.
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   macos:
-    # Apple Silicon runner; the Intel (x64) dmg is built on it too (no native modules).
+    # Apple Silicon runner; Intel Macs are no longer supported (decision 152).
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -47,7 +47,7 @@ jobs:
         run: npm run verify
       - name: Signing credentials (when the repository secrets exist)
         # Developer ID signing + notarization (decision 124, see README). Without the
-        # secrets nothing is exported and the dmgs get the ad-hoc signature as before.
+        # secrets nothing is exported and the dmg gets the ad-hoc signature as before.
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -70,7 +70,7 @@ jobs:
             echo "APPLE_API_ISSUER=$APPLE_API_ISSUER" >> "$GITHUB_ENV"
             echo "Notarization: on"
           fi
-      - name: Build dmgs (arm64 + x64)
+      - name: Build the dmg (arm64)
         run: npm run dist:mac
       - name: Check the update metadata (Developer ID builds, latest-mac.yml and the zips)
         if: env.CSC_LINK != ''
@@ -97,7 +97,7 @@ jobs:
           name: smoke-screenshots-macos
           path: out/smoke/
           if-no-files-found: ignore
-      - name: Keep the dmgs (and the update files of Developer ID builds)
+      - name: Keep the dmg (and the update files of Developer ID builds)
         uses: actions/upload-artifact@v5
         with:
           name: Hachi-macOS

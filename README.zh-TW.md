@@ -38,8 +38,9 @@ Hachi 的定位類似 Postman / Bruno：不需要帳號、不上雲、不用資�
 | 平台                   | 檔案                                                                               |
 | ---------------------- | ---------------------------------------------------------------------------------- |
 | macOS（Apple Silicon） | `Hachi-x.y.z-arm64.dmg`                                                            |
-| macOS（Intel）         | `Hachi-x.y.z-x64.dmg`                                                              |
 | Windows（x64）         | `Hachi-x.y.z-setup-x64.exe`（安裝程式）或 `Hachi-x.y.z-portable-x64.exe`（免安裝） |
+
+已不再支援 Intel Mac，最後一個 Intel 版本是 [0.15.0](https://github.com/CyclopesTsai/Hachi/releases/tag/v0.15.0)（`Hachi-0.15.0-x64.dmg`）。
 
 目前還沒有程式碼簽章：
 
@@ -59,7 +60,7 @@ npm install          # 同時下載 Electron 執行檔
 npm run dev          # 開發模式
 npm run verify       # 型別檢查、ESLint、Prettier、單元測試、授權檢查
 npm run test:e2e     # 冒煙測試（會開啟 Hachi 視窗）
-npm run dist:mac     # macOS .dmg（arm64 與 x64）
+npm run dist:mac     # macOS .dmg（Apple Silicon）
 npm run dist:win     # Windows 安裝程式與免安裝版（在 Windows 上執行）
 ```
 

@@ -105,9 +105,10 @@ export default {
   mac: {
     category: 'public.app-category.developer-tools',
     icon: 'build/icon.png',
+    // Apple Silicon only (decision 152): Intel Macs are no longer supported.
     target: [
-      { target: 'dmg', arch: ['arm64', 'x64'] },
-      ...(developerId ? [{ target: 'zip', arch: ['arm64', 'x64'] }] : [])
+      { target: 'dmg', arch: ['arm64'] },
+      ...(developerId ? [{ target: 'zip', arch: ['arm64'] }] : [])
     ],
     artifactName: '${productName}-${version}-${arch}.${ext}',
     ...(developerId

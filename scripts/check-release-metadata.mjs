@@ -9,7 +9,7 @@
  *   - its version is <version>;
  *   - each file is a plain file name (no URL, no folder) starting with "Hachi-<version>",
  *     that exists in <dir>, with the size and sha512 written in the yml;
- * --mac-zips: latest-mac.yml must exist and list both the arm64 and the x64 zip.
+ * --mac-zips: latest-mac.yml must exist and list the arm64 zip (Apple Silicon only, decision 152).
  * At least one latest*.yml must be found.
  */
 import { createHash } from 'node:crypto'
@@ -83,11 +83,9 @@ export async function checkReleaseMetadata(dir, version, options = {}) {
         problems.push(`${name}: ${entry.url} sha512 differs`)
     }
     if (options.macZips && name === 'latest-mac.yml') {
-      for (const arch of ['arm64', 'x64']) {
-        const zip = `${prefix}-${arch}.zip`
-        if (!entries.some((entry) => entry?.url === zip)) {
-          problems.push(`latest-mac.yml: ${zip} is missing`)
-        }
+      const zip = `${prefix}-arm64.zip`
+      if (!entries.some((entry) => entry?.url === zip)) {
+        problems.push(`latest-mac.yml: ${zip} is missing`)
       }
     }
   }

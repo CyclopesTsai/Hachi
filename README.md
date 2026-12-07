@@ -38,8 +38,9 @@ Get the latest version from [Releases](https://github.com/CyclopesTsai/Hachi/rel
 | Platform              | File                                                                      |
 | --------------------- | ------------------------------------------------------------------------- |
 | macOS (Apple Silicon) | `Hachi-x.y.z-arm64.dmg`                                                   |
-| macOS (Intel)         | `Hachi-x.y.z-x64.dmg`                                                     |
 | Windows (x64)         | `Hachi-x.y.z-setup-x64.exe` (installer) or `Hachi-x.y.z-portable-x64.exe` |
+
+Intel Macs are no longer supported; the last version for them is [0.15.0](https://github.com/CyclopesTsai/Hachi/releases/tag/v0.15.0) (`Hachi-0.15.0-x64.dmg`).
 
 The builds are not code-signed yet:
 
@@ -59,7 +60,7 @@ npm install          # also downloads the Electron binary
 npm run dev          # run in development mode
 npm run verify       # type check, lint, format, unit tests, license check
 npm run test:e2e     # end-to-end smoke test (opens a Hachi window)
-npm run dist:mac     # macOS .dmg (arm64 and x64)
+npm run dist:mac     # macOS .dmg (Apple Silicon)
 npm run dist:win     # Windows installer and portable exe (run on Windows)
 ```
 
