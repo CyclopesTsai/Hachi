@@ -3,7 +3,8 @@
  * Windows update test (decision 151), run by the release workflow after `npm run dist:win`:
  * the path a user takes, on a real installation.
  *
- *   1. builds a second installer that says it is 99.0.0 (release/99.0.0/);
+ *   1. builds a second installer that says it is 99.0.0 (out/update-e2e/release/, away from
+ *      release/: the workflow uploads release/<version>/ to the GitHub Release);
  *   2. installs this version silently (per user, %LOCALAPPDATA%\Programs\Hachi);
  *   3. starts it against a local server standing in for GitHub (the latest release is
  *      99.0.0, its files are the ones from step 1);
@@ -32,7 +33,7 @@ await mkdir(shots, { recursive: true })
 const version = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version
 const NEXT = '99.0.0'
 const currentDir = path.join(root, 'release', version)
-const nextDir = path.join(root, 'release', NEXT)
+const nextDir = path.join(shots, 'release')
 const installed = path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Hachi', 'Hachi.exe')
 const step = (text) => console.log(`✓ ${text}`)
 
@@ -48,7 +49,8 @@ execFileSync(
     '--x64',
     '--publish',
     'never',
-    `-c.extraMetadata.version=${NEXT}`
+    `-c.extraMetadata.version=${NEXT}`,
+    `-c.directories.output=${nextDir}`
   ],
   { cwd: root, stdio: 'inherit', shell: true }
 )

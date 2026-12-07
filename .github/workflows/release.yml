@@ -39,6 +39,8 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
             exit 1
           fi
+      - name: Version (only release/<version>/ is uploaded)
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Install (also downloads the Electron binary)
         run: npm ci
       - name: Type check, lint, format, unit tests, licenses
@@ -73,12 +75,11 @@ jobs:
       - name: Check the update metadata (Developer ID builds, latest-mac.yml and the zips)
         if: env.CSC_LINK != ''
         run: |
-          version="$(node -p "require('./package.json').version")"
-          node scripts/check-release-metadata.mjs "release/$version" "$version" --mac-zips
+          node scripts/check-release-metadata.mjs "release/$VERSION" "$VERSION" --mac-zips
       - name: Check the signature (Developer ID builds)
         if: env.CSC_LINK != ''
         run: |
-          app="$(ls -d release/*/mac-arm64/Hachi.app)"
+          app="$(ls -d "release/$VERSION/mac-arm64/Hachi.app")"
           codesign --verify --deep --strict --verbose=2 "$app"
           if [ -n "${APPLE_API_KEY:-}" ]; then
             # Notarized: Gatekeeper accepts it and the ticket is stapled to the app.
@@ -87,7 +88,7 @@ jobs:
           fi
       - name: Smoke test the packaged app
         run: |
-          app="$(ls -d release/*/mac-arm64/Hachi.app)"
+          app="$(ls -d "release/$VERSION/mac-arm64/Hachi.app")"
           SMOKE_APP_PATH="$app/Contents/MacOS/Hachi" node scripts/smoke-e2e.mjs
       - name: Upload smoke test screenshots (on failure)
         if: failure()
@@ -101,10 +102,10 @@ jobs:
         with:
           name: Hachi-macOS
           path: |
-            release/*/Hachi-*.dmg
-            release/*/Hachi-*.zip
-            release/*/Hachi-*.zip.blockmap
-            release/*/latest-mac.yml
+            release/${{ env.VERSION }}/Hachi-*.dmg
+            release/${{ env.VERSION }}/Hachi-*.zip
+            release/${{ env.VERSION }}/Hachi-*.zip.blockmap
+            release/${{ env.VERSION }}/latest-mac.yml
           if-no-files-found: error
 
   windows:
@@ -129,6 +130,8 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
             exit 1
           fi
+      - name: Version (only release/<version>/ is uploaded)
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Install (also downloads the Electron binary)
         run: npm ci
       - name: Type check, lint, format, unit tests, licenses
@@ -137,11 +140,10 @@ jobs:
         run: npm run dist:win
       - name: Check the update metadata (latest.yml)
         run: |
-          version="$(node -p "require('./package.json').version")"
-          node scripts/check-release-metadata.mjs "release/$version" "$version"
+          node scripts/check-release-metadata.mjs "release/$VERSION" "$VERSION"
       - name: Smoke test the packaged app
         run: |
-          app="$(ls -d release/*/win-unpacked)"
+          app="$(ls -d "release/$VERSION/win-unpacked")"
           SMOKE_APP_PATH="$app/Hachi.exe" node scripts/smoke-e2e.mjs
       - name: Upload smoke test screenshots (on failure)
         if: failure()
@@ -159,16 +161,16 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: update-test-windows
-          path: out/update-e2e/
+          path: out/update-e2e/*.png
           if-no-files-found: ignore
       - name: Keep the exe files and the update metadata
         uses: actions/upload-artifact@v5
         with:
           name: Hachi-Windows
           path: |
-            release/*/Hachi-*.exe
-            release/*/Hachi-*-setup-*.exe.blockmap
-            release/*/latest.yml
+            release/${{ env.VERSION }}/Hachi-*.exe
+            release/${{ env.VERSION }}/Hachi-*-setup-*.exe.blockmap
+            release/${{ env.VERSION }}/latest.yml
           if-no-files-found: error
 
   publish:
@@ -191,6 +193,20 @@ jobs:
         run: |
           mapfile -t files < <(find dist -type f \( -name 'Hachi-*' -o -name 'latest*.yml' \))
           printf '%s\n' "${files[@]}"
+          # Only this version's files, each name once (a Release cannot hold two latest.yml).
+          version="${GITHUB_REF_NAME#v}"
+          for file in "${files[@]}"; do
+            name="$(basename "$file")"
+            case "$name" in
+              "Hachi-$version"*|latest.yml|latest-mac.yml) ;;
+              *) echo "::error::$name is not a file of $version"; exit 1 ;;
+            esac
+          done
+          duplicates="$(printf '%s\n' "${files[@]##*/}" | sort | uniq -d)"
+          if [ -n "$duplicates" ]; then
+            echo "::error::Files with the same name: $duplicates"
+            exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Hachi ${GITHUB_REF_NAME#v}" \

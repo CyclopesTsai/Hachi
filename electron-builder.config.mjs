@@ -126,7 +126,9 @@ export default {
           identity: '-',
           // With an ad-hoc signature the hardened runtime's library validation would reject
           // Electron's frameworks.
-          hardenedRuntime: false
+          hardenedRuntime: false,
+          // It cannot update itself (Squirrel.Mac): no latest-mac.yml / app-update.yml.
+          publish: null
         })
   },
   // Windows (decision 123): x64 installer + portable exe, unsigned for now (SmartScreen
