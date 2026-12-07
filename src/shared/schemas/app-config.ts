@@ -120,10 +120,15 @@ export const clientCertificateSchema = z.object({
 })
 export type ClientCertificate = z.infer<typeof clientCertificateSchema>
 
-/** Checking for a newer version on GitHub Releases (decision 150). */
+/** Checking for a newer version on GitHub Releases (decision 150) and installing it (151). */
 export const updateSettingsSchema = z.object({
   /** Check at startup, at most once a day. */
   autoCheck: z.boolean().default(true),
+  /**
+   * Download a newer version found by a check in the background (decision 151); only where
+   * the App can update itself. Installed when Hachi quits, or with Restart Now.
+   */
+  autoDownload: z.boolean().default(false),
   /** No status-bar reminder for this version ("0.14.0"). */
   skippedVersion: z.string().max(64).nullable().default(null),
   /** The last successful check: shown again after a restart without asking GitHub. */

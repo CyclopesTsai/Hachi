@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { updateSettingsSchema, type UpdateSettings } from '@shared/schemas/app-config'
-import { compareVersions, parseLatestRelease, parseVersion, releaseUrl } from '@shared/update'
+import {
+  compareVersions,
+  IDLE_INSTALL_STATUS,
+  parseFeedOverride,
+  parseLatestRelease,
+  parseVersion,
+  releaseFeedUrl,
+  RELEASE_DOWNLOAD_BASE,
+  releaseUrl
+} from '@shared/update'
 import { UpdateChecker } from './update-checker'
 
 describe('versions', () => {
@@ -38,6 +47,27 @@ describe('versions', () => {
   it('links to the release page of the repository', () => {
     expect(releaseUrl('0.14.0')).toBe('https://github.com/CyclopesTsai/Hachi/releases/tag/v0.14.0')
   })
+
+  it('downloads update files from the release of that version (decision 151)', () => {
+    expect(releaseFeedUrl(RELEASE_DOWNLOAD_BASE, '0.15.0')).toBe(
+      'https://github.com/CyclopesTsai/Hachi/releases/download/v0.15.0/'
+    )
+    expect(releaseFeedUrl('http://127.0.0.1:4000/dl/', '99.0.0')).toBe(
+      'http://127.0.0.1:4000/dl/v99.0.0/'
+    )
+  })
+
+  it('takes a test feed over https, or http to this machine only', () => {
+    expect(parseFeedOverride('https://mirror.example/dl/')).toBe('https://mirror.example/dl')
+    expect(parseFeedOverride('http://127.0.0.1:4000/dl')).toBe('http://127.0.0.1:4000/dl')
+    expect(parseFeedOverride('http://localhost:4000')).toBe('http://localhost:4000')
+    expect(parseFeedOverride('http://[::1]:4000')).toBe('http://[::1]:4000')
+    expect(parseFeedOverride('http://example.com/dl')).toBeNull()
+    expect(parseFeedOverride('file:///tmp/dl')).toBeNull()
+    expect(parseFeedOverride('https://user:pw@mirror.example/dl')).toBeNull()
+    expect(parseFeedOverride('https://mirror.example/dl?x=1')).toBeNull()
+    expect(parseFeedOverride('not a url')).toBeNull()
+  })
 })
 
 function setup(
@@ -45,6 +75,8 @@ function setup(
     settings?: Partial<UpdateSettings>
     response?: { status: number; text: string } | Error
     now?: string
+    install?: () => typeof IDLE_INSTALL_STATUS
+    checked?: () => void
   } = {}
 ) {
   let settings = updateSettingsSchema.parse(options.settings ?? {})
@@ -71,6 +103,8 @@ function setup(
     },
     emit,
     log,
+    install: options.install,
+    checked: options.checked,
     now: () => new Date(options.now ?? '2026-12-11T00:00:00Z')
   })
   return { checker, fetch, emit, log, settings: () => settings }
@@ -83,8 +117,21 @@ describe('UpdateChecker', () => {
       latest: null,
       checkedAt: null,
       newer: false,
-      skipped: false
+      skipped: false,
+      install: IDLE_INSTALL_STATUS
     })
+  })
+
+  it('includes the installer status and tells after a successful check', async () => {
+    const install = { ...IDLE_INSTALL_STATUS, blocker: null }
+    const checked = vi.fn()
+    const { checker } = setup({ install: () => install, checked })
+    expect(checker.status().install).toBe(install)
+    await checker.check()
+    expect(checked).toHaveBeenCalledTimes(1)
+    const failing = setup({ response: new Error('offline'), checked })
+    await failing.checker.check()
+    expect(checked).toHaveBeenCalledTimes(1)
   })
 
   it('saves and announces a newer release', async () => {

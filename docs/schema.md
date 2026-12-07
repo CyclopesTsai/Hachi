@@ -112,6 +112,7 @@
   "updates": {
     // 檢查新版本（GitHub Releases）
     "autoCheck": true, // 啟動時檢查，最多每天一次
+    "autoDownload": false, // 查到新版時在背景下載，結束 Hachi 時安裝（決策 151；只在 App 能自動更新、且 autoCheck 開著時有作用）
     "skippedVersion": null, // 略過的版本（"x.y.z"），狀態列不提醒這個版本
     "lastCheck": null // 上次查到的結果：{ "at": "2026-12-04T00:00:00.000Z", "version": "0.14.0", "publishedAt": "…" | null }
   }

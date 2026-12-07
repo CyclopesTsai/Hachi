@@ -17,6 +17,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { NOT_SHIPPED_PACKAGES } from './not-shipped-packages.mjs'
 
 const ALLOWED = new Set([
   'MIT',
@@ -89,6 +90,8 @@ const queue = [...Object.keys(rootPkg.dependencies ?? {}), ...BUNDLED_DEV_DEPEND
 
 while (queue.length > 0) {
   const { name, from, optional } = queue.shift()
+  // Installed but never loaded, and left out of the packaged app (not-shipped-packages.mjs).
+  if (NOT_SHIPPED_PACKAGES.has(name)) continue
   const dir = findPackageDir(name, from)
   if (!dir) {
     if (!optional) throw new Error(`Cannot resolve dependency "${name}" from ${from}`)

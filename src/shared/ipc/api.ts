@@ -106,8 +106,8 @@ export interface ConfigUpdateInput {
   websocket?: WebsocketSettings
   /** The whole list (decision 147). */
   clientCertificates?: ClientCertificate[]
-  /** Startup check for a newer version (decision 150). */
-  updates?: { autoCheck: boolean }
+  /** Startup check for a newer version (decision 150), automatic download (151). */
+  updates?: { autoCheck?: boolean; autoDownload?: boolean }
 }
 
 export interface UpdateSkipInput {
@@ -469,7 +469,8 @@ export interface CloseGuardInput {
 }
 
 export interface CloseRequest {
-  reason: 'close' | 'quit'
+  /** "update": Restart Now of a downloaded version (decision 151). */
+  reason: 'close' | 'quit' | 'update'
 }
 
 export interface RunIdInput {
@@ -509,6 +510,17 @@ export interface InvokeMap {
   'update:check': { input: void; output: UpdateCheckResult }
   /** No status-bar reminder for this version; null reminds again. */
   'update:skip': { input: UpdateSkipInput; output: UpdateStatus }
+  /**
+   * Downloads the newer version the last check found (decision 151); returns at once, the
+   * progress comes with `update:changed`.
+   */
+  'update:download': { input: void; output: UpdateStatus }
+  'update:cancelDownload': { input: void; output: UpdateStatus }
+  /**
+   * Restart Now: quits the way the user would (unsaved tabs are asked about through
+   * `app:closeRequested` with reason "update"), then installs the downloaded version.
+   */
+  'update:restart': { input: void; output: void }
   'workspace:getCurrent': { input: void; output: WorkspaceInfo | null }
   'workspace:create': { input: WorkspaceCreateInput; output: WorkspaceInfo }
   'workspace:open': { input: WorkspacePathInput; output: WorkspaceInfo }
@@ -683,6 +695,9 @@ export interface HachiApi {
     getStatus: InvokeFn<'update:getStatus'>
     check: InvokeFn<'update:check'>
     skip: InvokeFn<'update:skip'>
+    download: InvokeFn<'update:download'>
+    cancelDownload: InvokeFn<'update:cancelDownload'>
+    restart: InvokeFn<'update:restart'>
   }
   workspace: {
     getCurrent: InvokeFn<'workspace:getCurrent'>

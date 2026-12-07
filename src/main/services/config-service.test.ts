@@ -51,7 +51,7 @@ describe('ConfigService', () => {
       scripts: { trustedWorkspaces: [] },
       fileAccess: { trustedWorkspaces: [] },
       clientCertificates: [],
-      updates: { autoCheck: true, skippedVersion: null, lastCheck: null }
+      updates: { autoCheck: true, autoDownload: false, skippedVersion: null, lastCheck: null }
     })
     expect(await readDisk()).toEqual(config)
   })
@@ -157,5 +157,15 @@ describe('ConfigService script trust (decision 84)', () => {
     await service.setScriptTrust('/ws/a', false)
     expect(service.isScriptTrusted('/ws/a')).toBe(false)
     expect(service.isScriptTrusted('/ws/b')).toBe(true)
+  })
+})
+
+describe('ConfigService update settings (decisions 150, 151)', () => {
+  it('changes only the settings given', async () => {
+    const service = new ConfigService(file, fixedNow, silent)
+    await service.load()
+    await service.setUpdates({ autoDownload: true })
+    await service.setUpdates({ autoCheck: false, autoDownload: undefined })
+    expect(service.get().updates).toMatchObject({ autoCheck: false, autoDownload: true })
   })
 })

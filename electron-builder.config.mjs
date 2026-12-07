@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import path from 'node:path'
+import { NOT_SHIPPED_PACKAGES } from './scripts/not-shipped-packages.mjs'
 
 const info = JSON.parse(
   readFileSync(new URL('./src/shared/app-info.json', import.meta.url), 'utf8')
@@ -24,6 +25,7 @@ function mainRuntimePackages() {
   const queue = []
   const add = (name) => {
     if (keep.has(name) || builtins.has(name) || name.startsWith('node:')) return
+    if (NOT_SHIPPED_PACKAGES.has(name)) return // installed, never loaded
     keep.add(name)
     queue.push(name)
   }
@@ -65,6 +67,19 @@ function unusedPackages() {
  */
 const developerId = Boolean(process.env.CSC_LINK || process.env.CSC_NAME)
 
+/**
+ * Updating from the App (decision 151): electron-builder writes latest.yml (Windows
+ * installer) and latest-mac.yml (macOS zips) with each file's sha512, plus blockmaps for
+ * smaller downloads. The App reads them from the release the update check found
+ * (`<sourceUrl>/releases/download/v<version>/`), so the URL here only names the folder.
+ * macOS can only update a Developer ID signed app (Squirrel.Mac): the zips and the marker
+ * file the App looks for (src/main/platform/self-update.ts) come with that signature only.
+ */
+const publish = {
+  provider: 'generic',
+  url: `${info.sourceUrl}/releases/download/v\${version}/`
+}
+
 export default {
   appId: info.appId,
   productName: info.appName,
@@ -86,10 +101,14 @@ export default {
     { from: 'out/THIRD_PARTY_LICENSES.txt', to: 'THIRD_PARTY_LICENSES.txt' }
   ],
   asar: true,
+  publish,
   mac: {
     category: 'public.app-category.developer-tools',
     icon: 'build/icon.png',
-    target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+    target: [
+      { target: 'dmg', arch: ['arm64', 'x64'] },
+      ...(developerId ? [{ target: 'zip', arch: ['arm64', 'x64'] }] : [])
+    ],
     artifactName: '${productName}-${version}-${arch}.${ext}',
     ...(developerId
       ? {
@@ -97,7 +116,8 @@ export default {
           // the hardened runtime (required for notarization) and notarizes.
           hardenedRuntime: true,
           entitlements: 'build/entitlements.mac.plist',
-          entitlementsInherit: 'build/entitlements.mac.plist'
+          entitlementsInherit: 'build/entitlements.mac.plist',
+          extraResources: [{ from: 'build/self-update.json', to: 'self-update.json' }]
         }
       : {
           // Ad-hoc signature ("-"): the whole bundle is re-signed consistently. With `null`

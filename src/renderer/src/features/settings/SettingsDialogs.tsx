@@ -305,12 +305,14 @@ function AppSettingsForm({
   initialHistoryLimit,
   initialMessageLimit,
   initialAutoCheck,
+  initialAutoDownload,
   onDone
 }: {
   initial: ProxySettings
   initialHistoryLimit: number
   initialMessageLimit: number
   initialAutoCheck: boolean
+  initialAutoDownload: boolean
   onDone: () => void
 }) {
   const updateConfig = useAppStore((s) => s.updateConfig)
@@ -323,6 +325,9 @@ function AppSettingsForm({
   const [messageLimitText, setMessageLimitText] = useState(String(initialMessageLimit))
   const messageLimit = clampInt(messageLimitText, WS_MESSAGE_LIMIT_MIN, WS_MESSAGE_LIMIT_MAX)
   const [autoCheck, setAutoCheck] = useState(initialAutoCheck)
+  const [autoDownload, setAutoDownload] = useState(initialAutoDownload)
+  // Only where the App can update itself (decision 151).
+  const selfUpdate = useUpdateStore((s) => s.status?.install.blocker === null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (patch: Partial<ProxySettings>) => setProxy({ ...proxy, ...patch })
@@ -344,7 +349,7 @@ function AppSettingsForm({
         proxy: { ...proxy, url: proxy.url.trim(), bypass },
         history: { maxEntries: limit },
         websocket: { messageLimit },
-        updates: { autoCheck }
+        updates: { autoCheck, autoDownload }
       })
       onDone()
     } catch (err) {
@@ -480,6 +485,21 @@ function AppSettingsForm({
             {msg().update.autoCheck}
           </label>
         </Row>
+        {selfUpdate && (
+          <Row label="">
+            <label className="inline-flex min-w-0 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-primary"
+                data-testid="update-auto-download"
+                checked={autoDownload}
+                disabled={!autoCheck}
+                onChange={(e) => setAutoDownload(e.target.checked)}
+              />
+              {msg().update.autoDownload}
+            </label>
+          </Row>
+        )}
         <Row label="">
           <Button
             type="button"
@@ -539,6 +559,7 @@ export function AppSettingsDialog() {
   const historyLimit = useAppStore((s) => s.config?.history.maxEntries)
   const messageLimit = useAppStore((s) => s.config?.websocket.messageLimit)
   const autoCheck = useAppStore((s) => s.config?.updates.autoCheck)
+  const autoDownload = useAppStore((s) => s.config?.updates.autoDownload)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent data-testid="app-settings-dialog" className="max-w-lg">
@@ -548,6 +569,7 @@ export function AppSettingsDialog() {
             initialHistoryLimit={historyLimit}
             initialMessageLimit={messageLimit}
             initialAutoCheck={autoCheck ?? true}
+            initialAutoDownload={autoDownload ?? false}
             onDone={() => setOpen(false)}
           />
         )}

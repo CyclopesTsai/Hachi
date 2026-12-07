@@ -121,7 +121,9 @@ export class ConfigService {
   /** Update-check settings and state (decision 150). The last check is saved quietly. */
   setUpdates(updates: Partial<UpdateSettings>, notify = true): Promise<AppConfig> {
     return this.update((c) => {
-      c.updates = { ...c.updates, ...updates }
+      // Keys left undefined keep their value.
+      const defined = Object.entries(updates).filter(([, value]) => value !== undefined)
+      c.updates = { ...c.updates, ...Object.fromEntries(defined) }
     }, notify)
   }
 

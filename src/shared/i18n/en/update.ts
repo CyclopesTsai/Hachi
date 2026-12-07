@@ -26,5 +26,45 @@ export const update: Messages['update'] = {
   indicatorTitle: 'A new version is available. Click to see it.',
   settingsLabel: 'Updates',
   autoCheck: 'Check for a new version at startup (at most once a day)',
-  checkNow: 'Check Now…'
+  checkNow: 'Check Now…',
+  downloadInstall: 'Download and Install',
+  downloading: (version, percent) => `Downloading Hachi ${version}… (${percent}%)`,
+  downloadingHint: 'The download goes on in the background if you close this window.',
+  cancelDownload: 'Cancel Download',
+  readyTitle: 'The New Version Is Downloaded',
+  ready: (version) => `Hachi ${version} is downloaded and will be installed when you quit Hachi.`,
+  restartNow: 'Restart Now',
+  installOnQuit: 'Later (Install When Quitting)',
+  willInterrupt: (items) => `Restarting stops: ${items}.`,
+  interrupt: {
+    runner: 'running Runners',
+    websocket: 'WebSocket connections',
+    mock: 'running Mock Servers'
+  },
+  listSeparator: ', ',
+  installFailedTitle: 'Could Not Update',
+  installErrors: {
+    network: (detail) =>
+      `Could not download the new version (${detail}). Check the network or the proxy settings and try again, or install it from the download page.`,
+    checksum: () =>
+      'The downloaded file does not match the checksum of the release, so it was deleted. Install the new version from the download page.',
+    versionMismatch: () =>
+      'The update information of this release does not match, so nothing was downloaded. Install the new version from the download page.',
+    install: (detail) =>
+      `The installer could not be started (${detail}); Hachi keeps running. Install the new version from the download page.`
+  },
+  manual: {
+    dev: 'Development builds do not update themselves. Use the download page.',
+    portable:
+      'The portable version cannot update itself. Download the new portable version and replace this file.',
+    unsigned:
+      'This macOS build is not signed by Apple, so it cannot update itself. Download the new version from the download page.',
+    readOnly:
+      'Move Hachi to the Applications folder first; then it can update itself. This time, use the download page.',
+    unsupported: 'Hachi cannot update itself on this platform. Use the download page.'
+  },
+  indicatorDownloading: (version, percent) => `Downloading ${version}… (${percent}%)`,
+  indicatorReady: (version) => `Restart to update to ${version}`,
+  autoDownload:
+    'Download new versions in the background (about 100 MB each, installed when you quit Hachi)'
 }

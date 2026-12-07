@@ -9,7 +9,7 @@
  *     (runs the checks against a packaged app instead of the dev build)
  */
 import assert from 'node:assert/strict'
-import { X509Certificate } from 'node:crypto'
+import { createHash, X509Certificate } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
@@ -33,6 +33,27 @@ await mkdir(shots, { recursive: true })
 // What the test server answers as GitHub's latest release (decision 150).
 const appVersion = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version
 let latestRelease = appVersion
+// Decision 151: the release files of a fake 99.0.0 (HACHI_UPDATE_FEED). `updateFeed` picks
+// what its latest.yml says: right, for another version, or with a wrong checksum.
+const updateFile = Buffer.alloc(256 * 1024, 7)
+const updateFileName = 'Hachi-99.0.0-setup-x64.exe'
+let updateFeed = 'ok'
+const updateYml = () => {
+  const sha512 = createHash('sha512')
+    .update(updateFeed === 'checksum' ? Buffer.from('something else') : updateFile)
+    .digest('base64')
+  return [
+    `version: ${updateFeed === 'mismatch' ? '98.0.0' : '99.0.0'}`,
+    'files:',
+    `  - url: ${updateFileName}`,
+    `    sha512: ${sha512}`,
+    `    size: ${updateFile.length}`,
+    `path: ${updateFileName}`,
+    `sha512: ${sha512}`,
+    "releaseDate: '2026-12-10T08:00:00.000Z'",
+    ''
+  ].join('\n')
+}
 
 // Local HTTP server for the Phase 2 checks.
 const BIG_SIZE = 11 * 1024 * 1024
@@ -90,6 +111,12 @@ const testServer = await new Promise((resolve) => {
       res.end(
         JSON.stringify({ tag_name: `v${latestRelease}`, published_at: '2026-12-10T08:00:00Z' })
       )
+    } else if (/^\/dl\/v99\.0\.0\/latest(-mac)?\.yml$/.test(url.pathname)) {
+      res.setHeader('content-type', 'text/yaml')
+      res.end(updateYml())
+    } else if (url.pathname === `/dl/v99.0.0/${updateFileName}`) {
+      res.setHeader('content-type', 'application/octet-stream')
+      res.end(updateFile)
     } else if (url.pathname === '/redirect') {
       const n = Number(url.searchParams.get('n') ?? '1')
       res.writeHead(302, { location: n > 1 ? `/redirect?n=${n - 1}` : '/json' })
@@ -284,6 +311,8 @@ async function launch(env = {}) {
       HACHI_SYSTEM_LANGUAGE: 'zh-TW',
       // The update check asks the test server, never GitHub (decision 150).
       HACHI_UPDATE_URL: `${testServer.url}/update/latest`,
+      // …and downloads a new version from it (decision 151).
+      HACHI_UPDATE_FEED: `${testServer.url}/dl`,
       ...env
     }
   })
@@ -2439,8 +2468,47 @@ try {
   )
   await page.keyboard.press('Escape')
   await updateDialog.waitFor({ state: 'hidden' })
-  latestRelease = appVersion
   step('Check for Updates…: newer release, download link to its page, skip hides the reminder')
+
+  // ---- Decision 151: installing from the App (the Windows installer version only) ----
+  const selfUpdate = !!packagedApp && process.platform === 'win32'
+  const updateState = (state) =>
+    updateDialog.locator(`[data-testid="update-result"][data-state="${state}"]`)
+  await clickMenu(app, 'Check for Updates…')
+  await updateState('newer').waitFor()
+  if (!selfUpdate) {
+    // Development builds, macOS without a Developer ID signature: the release page, and why.
+    const expected = !packagedApp
+      ? '開發模式'
+      : process.platform === 'darwin'
+        ? '尚未經過 Apple 簽章'
+        : '無法在 App 內更新'
+    const reason = await page.getByTestId('update-manual-reason').innerText()
+    assert.ok(reason.includes(expected), reason)
+    assert.equal(await page.getByTestId('update-download-install').count(), 0)
+    await page.keyboard.press('Escape')
+    await updateDialog.waitFor({ state: 'hidden' })
+    step('Check for Updates…: this copy cannot update itself, the reason is shown')
+  } else {
+    // Metadata for another version, then a wrong checksum: refused, nothing to install.
+    updateFeed = 'mismatch'
+    await page.getByTestId('update-download-install').click()
+    await updateState('install-error').locator('[data-code="versionMismatch"]').waitFor()
+    updateFeed = 'checksum'
+    await clickMenu(app, 'Check for Updates…')
+    await page.getByTestId('update-download-install').click()
+    await updateState('install-error').locator('[data-code="checksum"]').waitFor()
+    // The right file: downloaded, waiting for a restart (not pressed: not an installer).
+    updateFeed = 'ok'
+    await clickMenu(app, 'Check for Updates…')
+    await page.getByTestId('update-download-install').click()
+    await updateState('ready').waitFor({ timeout: 60_000 })
+    await page.getByTestId('update-indicator').getByText('重新啟動以更新到 99.0.0').waitFor()
+    await page.getByTestId('update-later').click()
+    await updateDialog.waitFor({ state: 'hidden' })
+    step('Download and Install: wrong version and checksum refused, the right file is ready')
+  }
+  latestRelease = appVersion
 
   const selectedName = () =>
     page.locator('[data-testid="tree-row"][aria-selected="true"]').getAttribute('data-name')

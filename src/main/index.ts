@@ -16,12 +16,13 @@ import { hasScripts, SCRIPT_TOTAL_TIMEOUT_DEFAULT_MS } from '@shared/scripts'
 import { findRequestByPath } from '@shared/tree'
 import { SESSIONS_DIR } from '@shared/schemas/session'
 import { EVENTS, type EventChannel, type MenuCommand } from '@shared/ipc/channels'
-import { LATEST_RELEASE_API } from '@shared/update'
+import { LATEST_RELEASE_API, parseFeedOverride, RELEASE_DOWNLOAD_BASE } from '@shared/update'
 import { selectDirectory } from './dialogs'
 import { createSenderValidator } from './ipc/handler'
 import { registerIpcHandlers } from './ipc/register'
 import { installMenu, type MenuActions } from './menu'
 import { platform } from './platform'
+import { currentSelfUpdateFacts, selfUpdateBlocker } from './platform/self-update'
 import { effectiveLanguage, setLanguage, systemLanguage } from '@shared/i18n'
 import { applySecurityPolicies } from './security'
 import { CollectionService, type TrashFn } from './services/collection-service'
@@ -43,6 +44,12 @@ import { MockStore } from './services/mock/mock-store'
 import { RequestExecutor } from './services/http/executor'
 import { RunnerService } from './services/runner-service'
 import { UpdateChecker } from './services/update-checker'
+import {
+  UpdateInstaller,
+  updaterProxyConfig,
+  type UpdaterBackend
+} from './services/update-installer'
+import { createElectronUpdaterBackend } from './services/electron-updater-backend'
 import { WorkspaceService } from './services/workspace-service'
 import { loadRedoc } from './redoc'
 import { createMainWindow, getRendererUrl } from './window'
@@ -109,6 +116,11 @@ async function bootstrap(): Promise<void> {
     console.warn(`[cookies] ${String(error)}`)
   )
   let cookiesFlushed = false
+  /** Writes the cookie jar now (Restart Now, decision 151); quitting then has nothing to do. */
+  const flushCookies = async (): Promise<void> => {
+    if (!cookies.dirty()) return
+    await cookies.flush().catch((error: unknown) => console.warn(`[cookies] ${String(error)}`))
+  }
   app.on('before-quit', (event) => {
     if (cookiesFlushed || !cookies.dirty()) return
     event.preventDefault()
@@ -180,8 +192,52 @@ async function bootstrap(): Promise<void> {
     },
     ccadbDir: path.join(app.getPath('userData'), 'ccadb')
   })
+  // Installing a newer version from the App (decision 151). HACHI_UPDATE_FEED (tests) replaces
+  // where release files are downloaded from: https, or http to this machine only.
+  const feedOverride = process.env.HACHI_UPDATE_FEED
+    ? parseFeedOverride(process.env.HACHI_UPDATE_FEED)
+    : null
+  if (process.env.HACHI_UPDATE_FEED) {
+    console.warn(
+      feedOverride
+        ? `[update] release files from ${feedOverride} (HACHI_UPDATE_FEED)`
+        : '[update] HACHI_UPDATE_FEED ignored: only https, or http to this machine'
+    )
+  }
+  let updaterBackend: UpdaterBackend | null = null
+  const installer: UpdateInstaller = new UpdateInstaller({
+    blocker: selfUpdateBlocker(await currentSelfUpdateFacts()),
+    currentVersion: app.getVersion(),
+    feedBase: feedOverride ?? RELEASE_DOWNLOAD_BASE,
+    backend: () =>
+      (updaterBackend ??= createElectronUpdaterBackend({
+        proxyCredentials: () => {
+          const { mode, username, password } = config.get().proxy
+          return mode === 'custom' && username ? { username, password } : null
+        },
+        // The smoke test's "installer" is not one: never run it when the test quits.
+        installOnQuit: !feedOverride,
+        installFailed: (detail) => {
+          installer.installFailed(detail)
+          closeConfirmed = false
+        },
+        log: (message) => console.warn(message)
+      })),
+    // electron-updater's own session ('electron-updater') follows the App proxy.
+    prepare: () =>
+      session.fromPartition('electron-updater').setProxy(updaterProxyConfig(config.get().proxy)),
+    emit: () => send(EVENTS.updateChanged, updates.status()),
+    log: (message) => console.warn(message)
+  })
+  /** The automatic download (off by default): a newer, not skipped version just found. */
+  const downloadInBackground = (): void => {
+    const status = updates.status()
+    const { autoCheck, autoDownload } = config.get().updates
+    if (!autoCheck || !autoDownload || !status.newer || status.skipped || !status.latest) return
+    void installer.download(status.latest.version, { background: true })
+  }
   // Newer version on GitHub Releases (decision 150). HACHI_UPDATE_URL: a test server.
-  const updates = new UpdateChecker({
+  const updates: UpdateChecker = new UpdateChecker({
     currentVersion: app.getVersion(),
     url: process.env.HACHI_UPDATE_URL || LATEST_RELEASE_API,
     fetch: (url) =>
@@ -199,6 +255,11 @@ async function bootstrap(): Promise<void> {
       await config.setUpdates(patch, notify)
     },
     emit: (status) => send(EVENTS.updateChanged, status),
+    install: () => installer.status(),
+    checked: () => {
+      installer.clearError()
+      downloadInBackground()
+    },
     log: (message) => console.warn(message)
   })
   const transfer = new TransferService(collections, environments, loadRedoc)
@@ -432,10 +493,35 @@ async function bootstrap(): Promise<void> {
     return created
   }
 
+  /**
+   * Restart Now (decision 151), once unsaved tabs are answered: what quitting would stop is
+   * stopped and written first, then the installer starts and Hachi quits. If it cannot
+   * start, Hachi keeps running and the dialog shows why.
+   */
+  const installUpdate = async (): Promise<void> => {
+    if (installer.status().phase !== 'ready') return
+    ws.disconnectAll()
+    runner.cancelAll()
+    await mockServers.stopAll()
+    await flushCookies()
+    closeConfirmed = true
+    if (!installer.install()) closeConfirmed = false
+  }
+  const restartToUpdate = (): void => {
+    if (installer.status().phase !== 'ready') return
+    if (closeGuardDirty && mainWindow) {
+      pendingClose = 'update'
+      send(EVENTS.appCloseRequested, { reason: 'update' })
+      return
+    }
+    void installUpdate()
+  }
+
   const confirmClose = (): void => {
     const reason = pendingClose
     pendingClose = null
     if (!reason || !mainWindow) return
+    if (reason === 'update') return void installUpdate()
     closeConfirmed = true
     if (reason === 'quit') app.quit()
     else mainWindow.close()
@@ -485,10 +571,14 @@ async function bootstrap(): Promise<void> {
   }
   installMenu(config.get().recentWorkspaces, menuActions, menuOptions)
   let autoCheck = config.get().updates.autoCheck
+  let autoDownload = config.get().updates.autoDownload
   config.onChange((next) => {
     // Turning the startup check on checks now (when the last check is a day old).
     if (next.updates.autoCheck && !autoCheck) void updates.autoCheck()
+    // Turning the automatic download on downloads a newer version already found.
+    if (next.updates.autoDownload && !autoDownload) downloadInBackground()
     autoCheck = next.updates.autoCheck
+    autoDownload = next.updates.autoDownload
     setLanguage(effectiveLanguage(next.ui.language, systemLang))
     installMenu(next.recentWorkspaces, menuActions, menuOptions)
     send(EVENTS.configChanged, next)
@@ -527,7 +617,9 @@ async function bootstrap(): Promise<void> {
     getWindow: () => mainWindow,
     isTrustedSender,
     openWorkspaceWithDialog,
-    updates
+    updates,
+    installer,
+    restartToUpdate
   })
 
   await ensureWindow()

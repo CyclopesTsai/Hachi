@@ -32,7 +32,10 @@ const api: HachiApi = {
   update: {
     getStatus: () => invoke(INVOKE.updateGetStatus),
     check: () => invoke(INVOKE.updateCheck),
-    skip: (input) => invoke(INVOKE.updateSkip, input)
+    skip: (input) => invoke(INVOKE.updateSkip, input),
+    download: () => invoke(INVOKE.updateDownload),
+    cancelDownload: () => invoke(INVOKE.updateCancelDownload),
+    restart: () => invoke(INVOKE.updateRestart)
   },
   workspace: {
     getCurrent: () => invoke(INVOKE.workspaceGetCurrent),

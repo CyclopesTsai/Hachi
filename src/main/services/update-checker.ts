@@ -2,6 +2,7 @@ import type { UpdateSettings } from '@shared/schemas/app-config'
 import {
   AUTO_CHECK_INTERVAL_MS,
   compareVersions,
+  IDLE_INSTALL_STATUS,
   parseLatestRelease,
   releaseUrl,
   type UpdateCheckResult,
@@ -19,6 +20,13 @@ export interface UpdateCheckerDeps {
   saveSettings(patch: Partial<UpdateSettings>, notify: boolean): Promise<void>
   /** The status changed (pushed to the renderer). */
   emit(status: UpdateStatus): void
+  /** Downloading / installing (decision 151); `IDLE_INSTALL_STATUS` without an installer. */
+  install?(): UpdateStatus['install']
+  /**
+   * After every successful check, before the new status is announced (clears a failed
+   * download, starts the automatic one when it is on).
+   */
+  checked?(): void
   log?(message: string): void
   now?(): Date
 }
@@ -39,7 +47,10 @@ export class UpdateChecker {
   status(): UpdateStatus {
     const { lastCheck, skippedVersion } = this.deps.getSettings()
     const current = this.deps.currentVersion
-    if (!lastCheck) return { current, latest: null, checkedAt: null, newer: false, skipped: false }
+    const install = this.deps.install?.() ?? IDLE_INSTALL_STATUS
+    if (!lastCheck) {
+      return { current, latest: null, checkedAt: null, newer: false, skipped: false, install }
+    }
     return {
       current,
       latest: {
@@ -49,7 +60,8 @@ export class UpdateChecker {
       },
       checkedAt: lastCheck.at,
       newer: compareVersions(lastCheck.version, current) > 0,
-      skipped: skippedVersion === lastCheck.version
+      skipped: skippedVersion === lastCheck.version,
+      install
     }
   }
 
@@ -112,6 +124,7 @@ export class UpdateChecker {
     const release = parseLatestRelease(json)
     if (!release) return failed('invalid', 'no version')
     await this.deps.saveSettings({ lastCheck: { at: this.now().toISOString(), ...release } }, false)
+    this.deps.checked?.()
     const status = this.status()
     this.deps.emit(status)
     return { status, error: null }

@@ -26,6 +26,7 @@ import type { MockServers } from '../services/mock/mock-server'
 import type { MockStore } from '../services/mock/mock-store'
 import type { RunnerService } from '../services/runner-service'
 import type { UpdateChecker } from '../services/update-checker'
+import type { UpdateInstaller } from '../services/update-installer'
 import { DataFileError, parseDataFile } from '@shared/runner'
 import { readFile, stat } from 'node:fs/promises'
 import { ClientCertError, loadClientCertificate } from '../services/http/client-certs'
@@ -64,6 +65,9 @@ export interface IpcContext {
   isTrustedSender(frameUrl: string | undefined): boolean
   openWorkspaceWithDialog(): Promise<WorkspaceInfo | null>
   updates: UpdateChecker
+  installer: UpdateInstaller
+  /** Restart Now (decision 151): asks about unsaved tabs, then installs. */
+  restartToUpdate(): void
 }
 
 type HandlerMap = { [C in InvokeChannel]: Handler<C> }
@@ -127,6 +131,19 @@ export function registerIpcHandlers(ctx: IpcContext): void {
     [INVOKE.updateGetStatus]: () => ctx.updates.status(),
     [INVOKE.updateCheck]: () => ctx.updates.check(),
     [INVOKE.updateSkip]: (input) => ctx.updates.skip(input.version),
+    [INVOKE.updateDownload]: () => {
+      // Only the version the checker found; the renderer names none.
+      const { latest, newer } = ctx.updates.status()
+      if (latest && newer) void ctx.installer.download(latest.version)
+      return ctx.updates.status()
+    },
+    [INVOKE.updateCancelDownload]: () => {
+      ctx.installer.cancel()
+      return ctx.updates.status()
+    },
+    [INVOKE.updateRestart]: () => {
+      ctx.restartToUpdate()
+    },
     [INVOKE.workspaceGetCurrent]: () => ctx.workspaces.getCurrent(),
     [INVOKE.workspaceCreate]: (input) => ctx.workspaces.create(input),
     [INVOKE.workspaceOpen]: (input) => ctx.workspaces.open(input.path),
